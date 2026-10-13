@@ -1,0 +1,10 @@
+[workspace]
+authors = ["kimleeng <kimleeng@gmail.com>"]
+channels = ["conda-forge"]
+name = "feed_the_fish"
+platforms = ["osx-arm64"]
+version = "0.1.0"
+
+[tasks]
+
+[dependencies]
