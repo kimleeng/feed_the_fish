@@ -37,14 +37,14 @@ jobs:
           fi
           echo "CHROMIUM_EXECUTABLE_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
       - run: npm run build:offline
+      - name: Verify the offline game and capture gameplay
+        run: npm run review:3d -- test-results/stills
       - name: Package the standalone game
         uses: actions/upload-artifact@v4
         with:
           name: Feed-the-Fish-3D
           path: dist/Feed-the-Fish-3D.html
           if-no-files-found: error
-      - name: Verify the offline game and capture gameplay
-        run: npm run review:3d -- test-results/stills
       - uses: actions/upload-artifact@v4
         with:
           name: Painted-pond-stills

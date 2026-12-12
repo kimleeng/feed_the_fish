@@ -1,5 +1,5 @@
 import { chromium } from 'playwright';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -10,6 +10,7 @@ import { once } from 'node:events';
 const output = resolve(process.argv[2] ?? 'test-results/painted-pond');
 const movie = process.argv.includes('--movie');
 const folder = join(output, 'frames');
+const paintings = (await readdir(resolve('src/art'))).filter(name=>name.endsWith('.png')).map(name=>name.slice(0,-4));
 const html = await readFile(resolve('dist/Feed-the-Fish-3D.html'));
 await mkdir(folder,{recursive:true});
 const browser = await chromium.launch({
@@ -48,14 +49,16 @@ try {
   });
   await page.goto(path);
   await page.waitForFunction(()=>window.scene?.ready);
-  await page.evaluate(()=>{
+  await page.evaluate(names=>{
+    const missing = names.filter(key=>!scene.textures.exists(key) || scene.textures.get(key).getSourceImage().naturalWidth<100);
+    if (missing.length) throw new Error('Missing 3D paintings: '+missing.join(', '));
     if (!window.scene.renderer2d.volume) throw new Error('Chromium needs WebGL 2 for the 3D review.');
     const canvas = document.createElement('canvas');
     canvas.width = scene.game.canvas.width;
     canvas.height = scene.game.canvas.height;
     window.frame = canvas.getContext('2d');
     window.scene.buyPellets();
-  });
+  },paintings);
   const frames = new Map([[73,'flight'],[179,'landing'],[234,'release'],[271,'wings'],[415,'feeding'],[653,'departure']]);
   let last = 0;
   for(let i=1;i<=754;i++) {
@@ -71,6 +74,14 @@ try {
       }
       frame.drawImage(sc.renderer2d.volume.canvas,0,0);
       frame.drawImage(sc.game.canvas,0,0);
+      if (end===179) {
+        // A missing background texture can still give us a valid game state
+        // and a successful WebGL draw. Check the actual daylight in the pond.
+        const pixels = frame.getImageData(0,0,frame.canvas.width,frame.canvas.height).data;
+        let light = 0;
+        for (let k=0;k<pixels.length;k+=4) light += pixels[k]+pixels[k+1]+pixels[k+2];
+        if (light/(pixels.length*.75)<70) throw new Error('The rendered pond is unexpectedly dark');
+      }
       return frame.canvas.toDataURL('image/jpeg',.965).split(',')[1];
     },{start:last+1,end:i,render:movie});
     last=i;
