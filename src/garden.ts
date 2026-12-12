@@ -74,7 +74,7 @@ export class GardenRenderer extends Motion {
       return pass;
     };
     const art = (name: string) => pond.textures.get(name).getSourceImage() as HTMLImageElement;
-    if (pond.spatial) this.volume = spatialGarden(art,pond.game.canvas);
+    if (pond.surface) this.volume = spatialGarden(art, pond.game.canvas, pond.surface);
     if (this.volume) {
       pond.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.volume?.dispose());
       layer('garden-3d', 10, c => {

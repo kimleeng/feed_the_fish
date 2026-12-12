@@ -8,7 +8,7 @@ test('rendered flight rises and descends in one continuous arc', async ({ page }
   await page.addInitScript(() => document.addEventListener('pond:ready', event => {
     (window as InspectedWindow).inspectedPond = (event as CustomEvent<PondScene>).detail;
   }));
-  await page.goto('/');
+  await page.goto('/?pond=painted');
   await expect(page.locator('#loading')).toBeHidden();
   const result = await page.evaluate(() => {
     const scene = (window as InspectedWindow).inspectedPond;

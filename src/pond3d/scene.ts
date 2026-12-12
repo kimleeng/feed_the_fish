@@ -122,10 +122,13 @@ export class Garden3D {
   }
 }
 
-export function spatialGarden(art: Art, overlay: HTMLCanvasElement) {
+export function spatialCanvas() {
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('webgl2', { antialias: true, alpha: true, powerPreference: 'high-performance' });
-  if (!context) return null;
+  return context ? { canvas, context } : null;
+}
+
+export function spatialGarden(art: Art, overlay: HTMLCanvasElement, { canvas, context }: NonNullable<ReturnType<typeof spatialCanvas>>) {
   // Let the browser composite the two GPU surfaces. Copying the entire
   // WebGL frame to a 2D context stalls the GPU on many integrated chips.
   const scene = new Garden3D(art,canvas,context);

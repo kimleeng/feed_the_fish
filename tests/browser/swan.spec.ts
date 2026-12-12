@@ -8,7 +8,7 @@ async function arrive(page: Page): Promise<void> {
   await page.addInitScript(() => document.addEventListener('pond:ready', event => {
     (window as PondWindow).inspectedPond = (event as CustomEvent<PondScene>).detail;
   }));
-  await page.goto('/'); await expect(page.locator('#loading')).toBeHidden();
+  await page.goto('/?pond=painted'); await expect(page.locator('#loading')).toBeHidden();
   await page.evaluate(() => {
     const scene = (window as PondWindow).inspectedPond;
     scene.scene.pause();

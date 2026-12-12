@@ -11,7 +11,7 @@ test('every painted visitor stays connected from collar to shoes throughout the 
     window.inspectedPond = (event as CustomEvent<PondScene>).detail;
     window.inspectedPond.scene.pause();
   }));
-  await page.goto('/');
+  await page.goto('/?pond=painted');
   await expect(page.locator('#loading')).toBeHidden();
   const sweeps = await page.evaluate(designs => {
     const { children, world, renderer2d } = window.inspectedPond;
@@ -57,7 +57,7 @@ test('all twelve visitors and the employee animate through both directions of a 
   await page.addInitScript(() => document.addEventListener('pond:ready', event => {
     (window as PondWindow).inspectedPond = (event as CustomEvent<PondScene>).detail;
   }));
-  await page.goto('/');
+  await page.goto('/?pond=painted');
   await expect(page.locator('#loading')).toBeHidden();
   const results = await page.evaluate(({ designs, distance }) => {
     const scene = (window as PondWindow).inspectedPond;

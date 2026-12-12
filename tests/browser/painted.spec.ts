@@ -92,3 +92,41 @@ test.describe('Painted pond',()=>{
     await expect(page.locator('#machine-dialog')).toBeVisible();
   });
 });
+
+test('Play in 2D restores the pixel swan pond and original pellet machine',async ({page})=>{
+  test.setTimeout(80000);
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.addInitScript(()=>document.addEventListener('pond:ready',e=>{
+    window.paintedGarden = (e as CustomEvent<PondScene>).detail;
+    window.paintedGarden.game.loop.stop();
+  }));
+  await page.goto('/?pond=3d');
+  await page.getByRole('link',{name:'Play in 2D'}).click({timeout:20000});
+  await expect(page.locator('#loading')).toBeHidden({timeout:25000});
+  const result = await page.evaluate(()=>{
+    const sc = window.paintedGarden;
+    const sheets = ['pond-art','swan','dock-thrower','people-walking','scene-machine-empty','pellet-stock'];
+    sc.world.swan.invite(0);
+    for(let i=1;i<=360;i++) sc.update(i*1000/60,1000/60);
+    sc.game.step(6017,1000/60);
+    return { art: sheets.every(name=>sc.textures.exists(name)), mode: sc.game.config.pixelArt,
+      width:sc.game.canvas.width, swan:sc.world.swan.phase, painted:sc.textures.exists('summer-pond') };
+  });
+  expect(result).toEqual({art:true,mode:true,width:1200,swan:'visiting',painted:false});
+  await page.locator('#refill-button').click();
+  await expect(page.locator('.machine-picture')).toHaveAttribute('src','/art/machine-empty.png');
+  await page.locator('#insert-coin').click();
+  await page.evaluate(()=>{
+    const sc = window.paintedGarden;
+    for(let i=1;i<=240;i++) sc.update(6017+i*1000/60,1000/60);
+  });
+  await expect(page.locator('#food-count')).toHaveText('10');
+  await page.locator('#scatter-button').click();
+  await expect(page.locator('#food-count')).toHaveText('9');
+  await page.locator('#restart-button').click();
+  await expect(page.locator('#food-count')).toHaveText('0');
+  await page.getByRole('link',{name:'Play in 3D'}).click();
+  await expect(page.locator('#pond .painted-garden')).toBeAttached({timeout:20000});
+  expect(errors).toEqual([]);
+});

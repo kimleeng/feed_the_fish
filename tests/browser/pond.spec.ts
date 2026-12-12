@@ -14,7 +14,7 @@ async function arrive(page: Page, openMachine = true): Promise<void> {
       (window as InspectedWindow).inspectedPond = (event as CustomEvent<PondScene>).detail;
     });
   });
-  await page.goto('/');
+  await page.goto('/?pond=painted');
   await expect(page.locator('#loading')).toBeHidden();
   await expect(page.locator('#machine-dialog')).toBeHidden();
   if (openMachine) await page.getByRole('button', { name: 'Pellet machine' }).click();

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { configureDisplay } from './display.ts';
+import type { spatialCanvas } from './pond3d/scene.ts';
 import { GardenRenderer } from './garden.ts';
 import { setSwanArt } from './painted-swan.ts';
 import { setBirdArt } from './birds.ts';
@@ -31,8 +32,9 @@ export interface PondState {
 export class PondScene extends Phaser.Scene {
   private params = new URLSearchParams(location.search);
   readonly walkReview = ['walkReview', 'walkCompare'].some(key => this.params.get(key) === '1');
-  readonly spatial = (this.params.get('pond') ?? document.body.dataset.pond) === '3d';
-  private opening = this.spatial && !this.walkReview && this.params.get('visit') !== 'quiet';
+  readonly surface: ReturnType<typeof spatialCanvas>;
+  get spatial() { return !!this.surface; }
+  private opening = !this.walkReview && this.params.get('visit') !== 'quiet';
   timeScale = 1;
   private singleFrame = false;
   world = new PondSimulation();
@@ -50,7 +52,10 @@ export class PondScene extends Phaser.Scene {
   private lastServings = 0;
   ready = false;
 
-  constructor() { super('pond'); }
+  constructor(surface: ReturnType<typeof spatialCanvas>) {
+    super('pond');
+    this.surface = surface;
+  }
 
   preload(): void {
     for (const [path, url] of Object.entries(paintings)) {
@@ -302,8 +307,8 @@ export class PondScene extends Phaser.Scene {
     }
   }
 }
-export function createPond(): PondScene {
-  const scene = new PondScene();
+export function createPond(surface: ReturnType<typeof spatialCanvas>): PondScene {
+  const scene = new PondScene(surface);
   new Phaser.Game({
     type: Phaser.CANVAS, width: 1200, height: 800, parent: 'pond', scene: [scene], transparent: scene.spatial,
     roundPixels: false, antialias: true, banner: false, audio: { noAudio: true },

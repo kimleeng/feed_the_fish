@@ -10,7 +10,7 @@ test('animals turn smoothly through every heading while swimming, flying and eat
     window.inspectedPond = scene;
     scene.scene.pause();
   }));
-  await page.goto('/');
+  await page.goto('/?pond=painted');
   await expect(page.locator('#loading')).toBeHidden();
   const sweeps = await page.evaluate(profiles => {
     const { children, world, renderer2d } = window.inspectedPond;

@@ -331,3 +331,22 @@ body[data-assist="off"] .spend-note strong { display: inline; margin-left: 8px; 
   .small-button svg, #scatter-button span { display: none; }
   .pond-actions { gap: 4px; }
 }
+
+/* Original sprite sheets and the crank and hopper positions in machine-empty.png. */
+.pixel :is(#pond canvas, .species-art, .brand-fish, .food-icon, .machine-picture, .machine-fill, .collection-hand img) {
+  image-rendering: pixelated;
+}
+.pixel .food-icon { background-size: 400% 400%; background-repeat: no-repeat; }
+.pixel .machine-picture { object-fit: contain; filter: none; }
+.pixel .machine-fill { position: absolute; left: 18%; bottom: 45.2%; width: 64%; height: auto; pointer-events: none; }
+.pixel .coin-slot { position: absolute; width: 23px; height: 5px; top: 64%; left: 50%; transform: translateX(-50%); background: #3d4944; border: 1px solid #9da89a; box-shadow: 0 1px #eeecd8; }
+.pixel .machine-handle { width: 18.75%; height: 12.5%; left: 40.625%; top: 63.75%; transform-origin: center; shape-rendering: crispEdges; }
+.pixel .coin-button { border: 3px solid #c39c53; background: #e8c778; box-shadow: inset 0 0 0 3px #f4dfab, 0 4px 0 #ab894d; color: #92642d; font: 26px/1 Georgia, serif; }
+.pixel .coin-button small { display: block; font: 8px ui-monospace, monospace; margin-top: 2px; }
+.pixel .machine-stream { top: 81%; left: calc(50% - 14px); }
+.pixel .machine-stream i { background: #ab753e; border-radius: 0; }
+.pixel :is(.machine-pile, .collected-pellets) { width: 4px; height: 4px; left: 50%; background: #b68348; box-shadow: 5px 1px #986d3f, -5px 2px #a8814c, 2px -4px #c69754, -3px -4px #b28548, 9px -2px #9a6e3d, -9px -2px #bb965b, 0 4px #c29f68; }
+.pixel .machine-pile { top: 88%; }
+.pixel .collection-hand { left: 50%; top: 62%; }
+.pixel .collection-hand img { width: 100%; height: 100%; }
+.pixel .collected-pellets { top: 34%; }

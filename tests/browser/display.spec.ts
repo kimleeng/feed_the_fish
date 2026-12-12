@@ -10,7 +10,7 @@ test('high density pond keeps its aim and machine aligned through resizing', asy
     (window as PondWindow).pondScene = (event as CustomEvent<PondScene>).detail;
   }));
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto('/');
+  await page.goto('/?pond=painted');
   await expect(page.locator('#loading')).toBeHidden();
   const canvas = page.locator('#pond canvas');
   for (const [width, height, expectedWidth] of [[1440, 1000, 2400], [390, 844, 1200], [1440, 1000, 2400]]) {

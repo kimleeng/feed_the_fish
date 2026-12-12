@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+import { pixelAtlases, pixelImages, pixelSingles } from './src/pixel-sheets.ts';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 function git(...args: string[]): string | null {
@@ -18,6 +19,18 @@ function escapeHtml(value: string): string {
 export default defineConfig({
   build: { copyPublicDir: false },
   plugins: [{
+    name: 'pixel-pond',
+    generateBundle() {
+      const read = (file: string) => readFileSync(new URL('./public/art/' + file, import.meta.url));
+      const files = new Set([...pixelImages, ...pixelSingles].map(name => name + '.png'));
+      for (const name of [...Object.values(pixelAtlases), ...pixelSingles]) {
+        const file = name + '.json';
+        files.add(file);
+        for (const page of JSON.parse(read(file).toString()).textures ?? []) files.add(page.image);
+      }
+      for (const file of files) this.emitFile({ type: 'asset', fileName: 'art/' + file, source: read(file) });
+    },
+  }, {
     name: 'build-identity',
     transformIndexHtml(html) {
       // Dev requests read the current checkout on every reload. Production HTML

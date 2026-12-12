@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,23 +7,32 @@ import { fileURLToPath } from 'node:url';
 // Keep the normal web build cacheable and embed the same assets for local play.
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const read = path => readFileSync(join(dist, path), 'utf8');
-function embedPainting(url) {
+function embedPainting(url, lossless = false) {
   const file = join(dist, url);
   // Use WebP for the portable copy when the system has an encoder. The
   // original full-resolution PNGs are also valid for an offline export.
   const result = spawnSync('ffmpeg', ['-loglevel', 'error', '-i', file, '-frames:v', '1',
-    '-c:v', 'libwebp', '-quality', '94', '-f', 'webp', '-'], { maxBuffer: 8 * 1024 * 1024 });
+    '-c:v', 'libwebp', ...(lossless ? ['-lossless', '1', '-compression_level', '3'] : ['-quality', '94']),
+    '-f', 'webp', '-'], { maxBuffer: 8 * 1024 * 1024 });
   if (result.status === 0 && result.stdout.length) {
     return 'data:image/webp;base64,' + result.stdout.toString('base64');
   }
   return 'data:image/png;base64,' + readFileSync(file).toString('base64');
 }
+// Inert data blocks keep the large original sprite sheets out of the JS
+// parser. Only a pixel visit decodes them. Keep their colours lossless.
+const sheets = readdirSync(join(dist, 'art')).map(name => {
+  const file = 'art/' + name;
+  const data = name.endsWith('.json') ? read(file) : embedPainting(file, true);
+  return `<script type="application/octet-stream" id="pixel-${name}">${data}</script>`;
+});
 const html = read('index.html')
+  .replace('</body>', () => sheets.join('\n') + '</body>')
   .replace(/<link rel="stylesheet"[^>]+href="(\/assets\/[^"]+\.css)"[^>]*>/g,
     (_, path) => '<style>' + read(path) + '</style>')
   .replace(/<script type="module"[^>]+src="(\/assets\/[^"]+\.js)"[^>]*><\/script>/g, (_, path) => {
     const script = read(path)
-      .replace(/\/assets\/[\w.-]+\.png/g, embedPainting)
+      .replace(/\/assets\/[\w.-]+\.png/g, url => embedPainting(url))
       .replace(/<\/script/gi, '<\\/script');
     return '<script type="module">' + script + '</script>';
   });

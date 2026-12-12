@@ -1,5 +1,9 @@
 import './styles.css';
 import { createPond, type PondScene, type PondState } from './game.ts';
+import { spatialCanvas } from './pond3d/scene.ts';
+import { createPixelPond, PixelScene } from './pixel-game.ts';
+import { pixelControls, pixelFill } from './pixel-art.ts';
+import { animalAtlas, animalFrame } from './appearance.ts';
 import { SPECIES } from './simulation.ts';
 import { portrait as paintPortrait } from './garden.ts';
 import { COIN_PRICE, THROWS_PER_COIN, type VendingPhase } from './vending.ts';
@@ -12,7 +16,14 @@ import { PondMusic } from './music.ts';
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const guide = element<HTMLDialogElement>('guide-dialog');
 const machine = element<HTMLDialogElement>('machine-dialog');
-let pond: PondScene;
+const params = new URLSearchParams(location.search);
+const mode = params.get('pond') ?? document.body.dataset.pond;
+const surface = mode === '3d' ? spatialCanvas() : null;
+// Keep the intermediate canvas paintings accessible for artwork reviews.
+const paintedReview = mode === 'painted' || (!mode && ['walkReview', 'walkCompare'].some(k => params.get(k) === '1'));
+const pixel = !surface && !paintedReview;
+if (pixel) pixelControls();
+let pond: PondScene | PixelScene;
 let pausedForGuide = false;
 let pausedForVisibility = false;
 let assistMode = false;
@@ -96,10 +107,14 @@ function updateMachineFill(fillFraction: number): void {
   const canvas = element<HTMLCanvasElement>('machine-fill');
   canvas.hidden = level === 0;
   canvas.dataset.level = String(level);
-  element('machine-empty').hidden = level !== 0;
-  const brush = canvas.getContext('2d')!;
-  if (level > 0) paintMachineCloseup(brush, level);
-  else brush.clearRect(0, 0, canvas.width, canvas.height);
+  if (pixel) {
+    pixelFill(pond, canvas, level);
+  } else {
+    element('machine-empty').hidden = level !== 0;
+    const brush = canvas.getContext('2d')!;
+    if (level > 0) paintMachineCloseup(brush, level);
+    else brush.clearRect(0, 0, canvas.width, canvas.height);
+  }
   lastMachineFillLevel = level;
 }
 try { best = Number(localStorage.getItem('feed-the-fish-best-score')) || 0; } catch { /* Storage is optional. */ }
@@ -133,11 +148,11 @@ element('close-machine').addEventListener('click', closeMachine);
 element('insert-coin').addEventListener('click', () => { pond.buyPellets(); });
 machine.addEventListener('cancel', event => { if (pond.world.machine.busy) event.preventDefault(); });
 document.addEventListener('pond:ready', event => {
-  const scene = (event as CustomEvent<PondScene>).detail;
-  const mode = element<HTMLAnchorElement>('pond-mode');
-  if (scene.renderer2d.volume) {
-    mode.href = '?pond=classic';
-    mode.textContent = 'Play in 2D';
+  const scene = (event as CustomEvent<PondScene | PixelScene>).detail;
+  const link = element<HTMLAnchorElement>('pond-mode');
+  if (!(scene instanceof PixelScene) && scene.renderer2d.volume) {
+    link.href = '?pond=classic';
+    link.textContent = 'Play in 2D';
     const controls = document.createElement('div');
     const template = element<HTMLTemplateElement>('time-controls');
     controls.id = template.id;
@@ -149,17 +164,20 @@ document.addEventListener('pond:ready', event => {
       scene.timeScale = scene.timeScale === 1 ? .25 : 1;
       element('slow-button').setAttribute('aria-pressed',String(scene.timeScale !== 1));
     });
-  } else if (scene.spatial) {
-    mode.hidden = true;
+  } else if (mode === '3d') {
+    link.hidden = true;
     element('mode-note').hidden = false;
   }
-  paintMachineCloseup(element<HTMLCanvasElement>('machine-empty').getContext('2d')!, 0);
-  paintHand(element<HTMLCanvasElement>('collection-palm').getContext('2d')!, EMPTY_HAND_ICON, true);
+  if (!pixel) {
+    paintMachineCloseup(element<HTMLCanvasElement>('machine-empty').getContext('2d')!, 0);
+    paintHand(element<HTMLCanvasElement>('collection-palm').getContext('2d')!, EMPTY_HAND_ICON, true);
+  }
   scene.setDebugMode(debugMode);
   updateMachineFill(scene.world.machine.fillFraction);
   for (const profile of SPECIES) {
     const portrait = document.querySelector<HTMLImageElement>('[data-species="' + profile.id + '"]')!;
-    portrait.src = paintPortrait(scene.world.animals.find(a => a.profile === profile)!);
+    portrait.src = pixel ? scene.textures.getBase64(animalAtlas(profile.kind), animalFrame(profile.texture, 'e'))
+      : paintPortrait(scene.world.animals.find(a => a.profile === profile)!);
   }
   const carpPortrait = document.querySelector<HTMLImageElement>('[data-species="koi"]')!.src;
   for (const icon of document.querySelectorAll<HTMLElement>('.brand-fish')) {
@@ -193,7 +211,7 @@ element('restart-button').addEventListener('click', () => pond.restart());
 document.addEventListener('keydown', event => {
   if (guide.open || machine.open || (event.target instanceof HTMLElement && event.target.closest('input,textarea,#debug-panel'))) return;
   const control = event.target instanceof HTMLElement && event.target.closest('button,a');
-  if (pond?.renderer2d?.volume && !event.altKey && !event.ctrlKey && !event.metaKey) {
+  if (surface && !(pond instanceof PixelScene) && !event.altKey && !event.ctrlKey && !event.metaKey) {
     if (event.code === 'KeyP' && !event.repeat) pond.togglePause();
     if (event.code === 'KeyS' && !event.repeat) element('slow-button').click();
     if (event.code === 'Period') pond.nextFrame();
@@ -270,9 +288,13 @@ document.addEventListener('pond:state', event => {
   const handFrame = handIcons.update(state.handPreviewId, state.handfuls > 0, state.nextHandLucky);
   if (hand.dataset.frame !== String(handFrame)) {
     hand.dataset.frame = String(handFrame);
-    const brush = hand.getContext('2d')!;
-    brush.clearRect(0, 0, hand.width, hand.height);
-    paintHand(brush, handFrame);
+    if (pixel) {
+      hand.style.backgroundPosition = `${handFrame % 4 / 3 * 100}% ${Math.floor(handFrame / 4) / 3 * 100}%`;
+    } else {
+      const brush = hand.getContext('2d')!;
+      brush.clearRect(0, 0, hand.width, hand.height);
+      paintHand(brush, handFrame);
+    }
   }
   hand.classList.toggle('is-lucky', state.handfuls > 0 && state.nextHandLucky);
   element('food-bar').style.width = Math.min(100, state.handfuls / THROWS_PER_COIN * 100) + '%';
@@ -324,4 +346,4 @@ element('coin-price').textContent = money(COIN_PRICE);
 element('serving-count').textContent = String(THROWS_PER_COIN);
 element('insert-coin').setAttribute('aria-label', 'Insert ' + money(COIN_PRICE) + ' coin');
 element('refill-button').querySelector('span')!.textContent = money(COIN_PRICE);
-pond = createPond();
+pond = pixel ? createPixelPond() : createPond(surface);
