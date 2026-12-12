@@ -7,12 +7,12 @@ import { fileURLToPath } from 'node:url';
 // Keep the normal web build cacheable and embed the same assets for local play.
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const read = path => readFileSync(join(dist, path), 'utf8');
-function embedPainting(url, lossless = false) {
+function embedPainting(url) {
   const file = join(dist, url);
   // Use WebP for the portable copy when the system has an encoder. The
   // original full-resolution PNGs are also valid for an offline export.
   const result = spawnSync('ffmpeg', ['-loglevel', 'error', '-i', file, '-frames:v', '1',
-    '-c:v', 'libwebp', ...(lossless ? ['-lossless', '1', '-compression_level', '3'] : ['-quality', '94']),
+    '-c:v', 'libwebp', '-quality', '94',
     '-f', 'webp', '-'], { maxBuffer: 8 * 1024 * 1024 });
   if (result.status === 0 && result.stdout.length) {
     return 'data:image/webp;base64,' + result.stdout.toString('base64');
@@ -20,10 +20,12 @@ function embedPainting(url, lossless = false) {
   return 'data:image/png;base64,' + readFileSync(file).toString('base64');
 }
 // Inert data blocks keep the large original sprite sheets out of the JS
-// parser. Only a pixel visit decodes them. Keep their colours lossless.
+// parser. Embed the actual PNG bytes from the web game. In particular,
+// re-encoding the stock atlas with system WebP codecs isn't portable.
 const sheets = readdirSync(join(dist, 'art')).map(name => {
   const file = 'art/' + name;
-  const data = name.endsWith('.json') ? read(file) : embedPainting(file, true);
+  const data = name.endsWith('.json') ? read(file)
+    : 'data:image/png;base64,' + readFileSync(join(dist,file)).toString('base64');
   return `<script type="application/octet-stream" id="pixel-${name}">${data}</script>`;
 });
 const html = read('index.html')
@@ -32,7 +34,7 @@ const html = read('index.html')
     (_, path) => '<style>' + read(path) + '</style>')
   .replace(/<script type="module"[^>]+src="(\/assets\/[^"]+\.js)"[^>]*><\/script>/g, (_, path) => {
     const script = read(path)
-      .replace(/\/assets\/[\w.-]+\.png/g, url => embedPainting(url))
+      .replace(/\/assets\/[\w.-]+\.png/g, embedPainting)
       .replace(/<\/script/gi, '<\\/script');
     return '<script type="module">' + script + '</script>';
   });

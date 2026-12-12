@@ -23,11 +23,10 @@ export type InstallPixels = (textures: Phaser.Textures.TextureManager) => void;
 // together so the scene cannot start with a missing pond or pellet frame.
 async function decode(file: string) {
   const block = document.getElementById('pixel-' + file)!;
-  const data = block.textContent!;
-  const binary = atob(data.slice(data.indexOf(',')+1));
+  const binary = atob(block.textContent!.slice('data:image/png;base64,'.length));
   const bytes = new Uint8Array(binary.length);
   for (let i=0;i<binary.length;i++) bytes[i] = binary.charCodeAt(i);
-  const url = URL.createObjectURL(new Blob([bytes],{type:data.slice(5,data.indexOf(';'))}));
+  const url = URL.createObjectURL(new Blob([bytes],{type:'image/png'}));
   const img = new Image();
   try {
     img.src = url;
