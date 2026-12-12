@@ -20,7 +20,7 @@ import { debugMetrics } from './debug-metrics.ts';
 import { SWAN, SWAN_ATLAS } from './swan.ts';
 
 import type { PondState } from './game.ts';
-import { loadPixels } from './pixel-art.ts';
+import { loadPixels, portablePixels, type InstallPixels } from './pixel-art.ts';
 
 // Phaser sprite renderer from the swan release (5d84c17). Keep pixel
 // registration and the original walk and hand pins in 1200×800 space.
@@ -73,7 +73,14 @@ export class PixelScene extends Phaser.Scene {
 
   constructor() { super('pond'); }
 
+  install?: InstallPixels;
+
   preload(): void {
+    if (this.install) {
+      this.install(this.textures);
+      this.install = undefined;
+      return;
+    }
     loadPixels(this);
     this.load.on('loaderror', () => {
       document.querySelector('#loading p')!.textContent = 'The artwork could not load. Please refresh to try again.';
@@ -605,11 +612,20 @@ export class PixelScene extends Phaser.Scene {
 }
 export function createPixelPond(): PixelScene {
   const scene = new PixelScene();
-  new Phaser.Game({
-    type: Phaser.CANVAS, width: 1200, height: 800, parent: 'pond', scene: [scene],
-    pixelArt: true, antialias: false, banner: false, audio: { noAudio: true },
-    scale: { mode: Phaser.Scale.ENVELOP, autoCenter: Phaser.Scale.CENTER_BOTH },
-    backgroundColor: '#316e65',
-  });
+  function start(install?: InstallPixels) {
+    scene.install = install;
+    new Phaser.Game({
+      type: Phaser.CANVAS, width: 1200, height: 800, parent: 'pond', scene: [scene],
+      pixelArt: true, antialias: false, banner: false, audio: { noAudio: true },
+      scale: { mode: Phaser.Scale.ENVELOP, autoCenter: Phaser.Scale.CENTER_BOTH },
+      backgroundColor: '#316e65',
+    });
+  }
+  if (document.getElementById('pixel-pond.png')) {
+    portablePixels().then(start).catch(error => {
+      console.error(error);
+      document.querySelector('#loading p')!.textContent = 'The artwork could not load. Please refresh to try again.';
+    });
+  } else start();
   return scene;
 }

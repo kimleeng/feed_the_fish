@@ -9,34 +9,58 @@ function image(file: string) {
   return embedded(file) ?? '/art/' + file;
 }
 
-// Keep the original atlas frame metadata, including the hand, feet and
-// waterline pins. In the portable HTML, there is no server for Phaser's
-// multi-atlas loader to request a second page from.
+// Online, let Phaser request the original atlas files as usual.
 export function loadPixels(scene: Phaser.Scene) {
-  const sheets: { key: string; pages: { image: string }[] }[] = [];
-  for (const [key, name] of Object.entries(pixelAtlases)) {
-    const file = name + '.json';
-    const json = embedded(file);
-    if (!json) {
-      scene.load.multiatlas(key, '/art/' + file, '/art');
-      continue;
-    }
-    const pages = JSON.parse(json).textures;
-    for (const page of pages) scene.load.image(page.image, image(page.image));
-    sheets.push({ key, pages });
-  }
-  scene.load.once('complete', () => {
-    for (const { key, pages } of sheets) {
-      const images = pages.map(page => scene.textures.get(page.image).getSourceImage() as HTMLImageElement);
-      scene.textures.addAtlasJSONArray(key, images, pages);
-      for (const page of pages) scene.textures.removeKey(page.image);
-    }
-  });
-  for (const key of pixelSingles) {
-    const json = embedded(key + '.json');
-    scene.load.atlas(key, image(key + '.png'), json ? JSON.parse(json) : '/art/' + key + '.json');
-  }
+  for (const [key, name] of Object.entries(pixelAtlases)) scene.load.multiatlas(key, '/art/' + name + '.json', '/art');
+  for (const key of pixelSingles) scene.load.atlas(key, image(key + '.png'), '/art/' + key + '.json');
   scene.load.image('pond-art', image('pond.png'));
+}
+
+export type InstallPixels = (textures: Phaser.Textures.TextureManager) => void;
+
+// In a standalone file the original atlas pages can exceed the browser's
+// URL limit. Decode from short-lived Blob URLs and register the entire set
+// together so the scene cannot start with a missing pond or pellet frame.
+async function decode(file: string) {
+  const block = document.getElementById('pixel-' + file)!;
+  const data = block.textContent!;
+  const binary = atob(data.slice(data.indexOf(',')+1));
+  const bytes = new Uint8Array(binary.length);
+  for (let i=0;i<binary.length;i++) bytes[i] = binary.charCodeAt(i);
+  const url = URL.createObjectURL(new Blob([bytes],{type:data.slice(5,data.indexOf(';'))}));
+  const img = new Image();
+  try {
+    img.src = url;
+    await img.decode();
+    return img;
+  } catch (cause) {
+    throw new Error('Could not decode ' + file, { cause });
+  } finally {
+    URL.revokeObjectURL(url);
+    block.remove();
+  }
+}
+
+export async function portablePixels(): Promise<InstallPixels> {
+  const atlas = (name: string) => JSON.parse(embedded(name + '.json')!);
+  const multis = Object.entries(pixelAtlases).map(([key,name]) => ({
+    key, pages: atlas(name).textures as { image: string }[],
+  }));
+  const files = ['pond.png', ...pixelSingles.map(name => name + '.png'),
+    ...multis.flatMap(sheet => sheet.pages.map(page => page.image))];
+  const images = new Map<string,HTMLImageElement>();
+  // Bound simultaneous image decodes on phones.
+  for (let i=0;i<files.length;i+=6) {
+    await Promise.all(files.slice(i,i+6).map(async file => images.set(file,await decode(file))));
+  }
+  return textures => {
+    textures.addImage('pond-art', images.get('pond.png')!);
+    for (const key of pixelSingles) textures.addAtlas(key, images.get(key+'.png')!, atlas(key));
+    for (const {key,pages} of multis) {
+      textures.addAtlasJSONArray(key,pages.map(page=>images.get(page.image)!),pages);
+    }
+    images.clear();
+  };
 }
 
 export function pixelControls() {
