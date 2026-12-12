@@ -16,6 +16,7 @@ function escapeHtml(value: string): string {
 }
 
 export default defineConfig({
+  build: { copyPublicDir: false },
   plugins: [{
     name: 'build-identity',
     transformIndexHtml(html) {

@@ -2,7 +2,7 @@ import { RESTOCK_THRESHOLD, type PelletMachine } from './vending.ts';
 import { EMPLOYEE_POUR_OFFSET } from './employee-pins.ts';
 import { walkingAdvance } from './walking.ts';
 
-export const MACHINE_POSITION = { x: 410, y: 746 };
+export const MACHINE_POSITION = { x: 365, y: 746 };
 export const EMPLOYEE_HEIGHT = 153;
 export const EMPLOYEE_SPEED = 52;
 // Place the drawn sack opening directly above the hopper, with the shoes on paving.

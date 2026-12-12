@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#f5f2e9" />
-    <meta name="description" content="A quiet pixel-art pond. Spend a little coin, collect fish pellets, and feed the fish at your own pace." />
+    <meta name="description" content="A painted summer pond in Copenhagen. Spend a little coin, collect fish pellets, and feed the fish at your own pace." />
     <title>Feed the fish · A little stillness</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232d594b'/%3E%3Cpath d='M12 22v20l14-10z' fill='%23eda16e'/%3E%3Cellipse cx='36' cy='32' rx='19' ry='13' fill='%23efc278'/%3E%3Ccircle cx='44' cy='29' r='3' fill='%232d594b'/%3E%3C/svg%3E" />
   </head>
@@ -31,7 +31,7 @@
             <div id="pond" role="application" aria-label="Interactive pond. Click the water or press Space to throw pellets from the dock. Click the red machine beside the dock to refill, or use the Pellet machine button." tabindex="0"></div>
             <div class="loading" id="loading"><span class="brand-fish"></span><p>Finding a quiet spot…</p></div>
             <div class="pond-hud">
-              <div class="hud-food"><span class="hud-label" data-assist-only>IN YOUR HAND</span><div><span id="hand-icon" class="food-icon" data-frame="12" aria-hidden="true"></span><strong id="food-count">0</strong><span>throws left</span></div><div class="food-track" data-assist-only><span id="food-bar" style="width:0%"></span></div></div>
+              <div class="hud-food"><span class="hud-label" data-assist-only>IN YOUR HAND</span><div><canvas id="hand-icon" class="food-icon" width="160" height="160" aria-hidden="true"></canvas><strong id="food-count">0</strong><span>throws left</span></div><div class="food-track" data-assist-only><span id="food-bar" style="width:0%"></span></div></div>
               <div class="hud-score"><span class="hud-label" data-assist-only>A LITTLE KINDNESS</span><div><strong id="score">0</strong><span>points</span></div><span class="fish-total" data-assist-only><strong id="fish-count">0</strong> different fish fed</span><span id="lucky-bonus" class="lucky-bonus" hidden></span><span id="best-score" class="best-score" data-assist-only>A lovely place to begin</span></div>
             </div>
             <div class="pond-location" data-assist-only><span class="live-dot"></span> A TIVOLI AFTERNOON <span class="location-weather">COPENHAGEN</span></div>
@@ -74,15 +74,14 @@
       <div class="machine-body">
         <div id="vending-stage" class="vending-stage" data-phase="ready" aria-busy="false">
           <div class="machine-apparatus">
-          <img class="machine-picture" src="/art/machine-empty.png" alt="A red, round-globe fish-pellet machine with a chrome crank" />
-          <canvas id="machine-fill" class="machine-fill" aria-hidden="true"></canvas>
-          <span class="coin-slot" aria-hidden="true"></span>
-          <svg class="machine-handle" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="13" fill="#8c9799" stroke="#465456" stroke-width="3"/><circle cx="32" cy="32" r="8" fill="#dde3dc"/><path d="M9 28h46v9H9z" fill="#bbc4c0" stroke="#4a5552" stroke-width="2"/><path d="M9 27h46v3H9z" fill="#f2eee0"/><path d="M50 22h8v21h-8z" fill="#707f7d" stroke="#404b47" stroke-width="2"/></svg>
+          <canvas id="machine-empty" hidden class="machine-picture" role="img" aria-label="An empty red fish pellet machine with a glass globe and brass crank"></canvas>
+          <canvas id="machine-fill" class="machine-picture" role="img" aria-label="A red fish pellet machine with a glass globe and brass crank"></canvas>
+          <canvas class="machine-handle" aria-hidden="true"></canvas>
           <div class="machine-stream" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-          <span class="machine-pile" aria-hidden="true"></span>
-          <div class="collection-hand" aria-hidden="true"><img src="/art/hand.png" alt="" /><span class="collected-pellets"></span></div>
+          <canvas class="machine-pile" aria-hidden="true"></canvas>
+          <div class="collection-hand" aria-hidden="true"><canvas id="collection-palm" width="300" height="450"></canvas><canvas class="collected-pellets"></canvas></div>
           </div>
-          <button id="insert-coin" class="coin-button" aria-label="Insert 5 kr coin"><span>5</span><small>kr</small></button>
+          <button id="insert-coin" class="coin-button" aria-label="Insert 5 kr coin"><canvas aria-hidden="true"></canvas></button>
         </div>
         <div class="machine-copy">
           <h2 id="machine-title">Fish pellets</h2>

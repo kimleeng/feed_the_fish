@@ -1,11 +1,8 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from './render-probe.ts';
+import type { Page } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
-import type Phaser from 'phaser';
 import type { PondScene } from '../../src/game.ts';
 import type { PondSimulation, Food } from '../../src/simulation.ts';
-import type { AnimationFrameData } from '../../src/animation-frames.ts';
-import { DIRECTIONS } from '../../src/appearance.ts';
-
 type PondWindow = Window & { inspectedPond: PondScene };
 async function arrive(page: Page): Promise<void> {
   await page.addInitScript(() => document.addEventListener('pond:ready', event => {
@@ -62,19 +59,19 @@ for (const reduced of [false, true]) test(`the turtle invites a repeatable two-b
     const scene = (window as PondWindow).inspectedPond;
     const swan = scene.world.animals.find(a => a.profile.id === 'swan')!;
     swan.nextIdleAt = Infinity;
-    const sprite = scene.children.getByName('animal-'+swan.id) as Phaser.GameObjects.Sprite;
-    return { id: swan.id, duration: swan.flight!.duration, atlas: sprite.texture.key, frame: sprite.frame.name };
+    const pose = scene.renderer2d.getPose(swan);
+    return { id: swan.id, duration: swan.flight!.duration, airborne: pose.y < swan.y, scale: pose.scale };
   });
-  expect(flight.atlas).toBe('swan'); expect(flight.frame).toContain('swan-flight-');
+  expect(flight.airborne).toBe(true); expect(flight.scale).toBeGreaterThan(0);
   await advance(page, flight.duration*.55);
   if (!reduced) await page.screenshot({ path: testInfo.outputPath('swan-arriving.png'), fullPage: true });
   expect(await page.evaluate(() => {
     const scene = (window as PondWindow).inspectedPond;
     const swan = scene.world.animals.find(a => a.profile.id === 'swan')!;
-    const sprite = scene.children.getByName('animal-'+swan.id) as Phaser.GameObjects.Sprite;
-    const before = [swan.x,swan.y,swan.altitude,scene.world.elapsed,sprite.frame.name];
+    const pose = scene.renderer2d.getPose(swan);
+    const before = [swan.x,swan.y,swan.altitude,scene.world.elapsed,pose.phase];
     scene.world.paused = true; scene.update(0,100); scene.world.paused = false;
-    return JSON.stringify(before) === JSON.stringify([swan.x,swan.y,swan.altitude,scene.world.elapsed,sprite.frame.name]);
+    return JSON.stringify(before) === JSON.stringify([swan.x,swan.y,swan.altitude,scene.world.elapsed,scene.renderer2d.getPose(swan).phase]);
   })).toBe(true);
   await advance(page, flight.duration*.5);
   expect(await page.evaluate(() => (window as PondWindow).inspectedPond.world.swan.phase)).toBe('visiting');
@@ -91,10 +88,10 @@ for (const reduced of [false, true]) test(`the turtle invites a repeatable two-b
   await feed(page, 'swan', 102);
   const eating = await page.evaluate(id => {
     const scene = (window as PondWindow).inspectedPond;
-    const sprite = scene.children.getByName('animal-'+id) as Phaser.GameObjects.Sprite;
-    return { frame: sprite.frame.name, count: scene.world.swan.meals, phase: scene.world.swan.phase };
+    const swan = scene.world.animals.find(a => a.id === id)!;
+    return { state: swan.state, count: scene.world.swan.meals, phase: scene.world.swan.phase };
   }, flight.id);
-  expect(eating.frame).toContain('-bite'); expect(eating.count).toBe(2); expect(eating.phase).toBe('visiting');
+  expect(eating.state).toBe('chewing'); expect(eating.count).toBe(2); expect(eating.phase).toBe('visiting');
   if (!reduced) await page.screenshot({ path: testInfo.outputPath('swan-second-bite.png'), fullPage: true });
   await advance(page, 2.7);
   expect(await page.evaluate(() => (window as PondWindow).inspectedPond.world.swan.phase)).toBe('departing');
@@ -103,58 +100,65 @@ for (const reduced of [false, true]) test(`the turtle invites a repeatable two-b
   await advance(page, 7);
   expect(await page.evaluate(id => {
     const scene = (window as PondWindow).inspectedPond;
-    return { phase: scene.world.swan.phase, actor: scene.world.animals.some(a => a.id === id), sprite: !!scene.children.getByName('animal-'+id) };
-  }, flight.id)).toEqual({ phase: 'away', actor: false, sprite: false });
+    return { phase: scene.world.swan.phase, actor: scene.world.animals.some(a => a.id === id) };
+  }, flight.id)).toEqual({ phase: 'away', actor: false });
   await feed(page, 'musk-turtle', 103); await advance(page, 15.1);
   expect(await page.evaluate(id => {
     const scene = (window as PondWindow).inspectedPond;
     const swans = scene.world.animals.filter(a => a.profile.id === 'swan');
     const valid = swans.length === 1 && swans[0].id !== id && scene.world.swan.meals === 0;
     scene.restart(); scene.update(0, 0);
-    return valid && scene.world.swan.phase === 'away' && !scene.children.list.some(child => child.name.startsWith('animal-') &&
-      (child as Phaser.GameObjects.Sprite).texture?.key === 'swan');
+    return valid && scene.world.swan.phase === 'away' && !scene.world.animals.some(a => a.profile.id === 'swan');
   }, flight.id)).toBe(true);
   expect(errors).toEqual([]);
 });
 
-test('all swan headings and poses load intact with stable waterline and torso registration', async ({ page }, testInfo) => {
+test('the swan renders intermediate turns, wing beats and feeding gestures with a stable anchor', async ({ page }, testInfo) => {
   await arrive(page);
-  const result = await page.evaluate(directions => {
+  await feed(page, 'musk-turtle', 101);
+  const review = await page.evaluate(() => {
     const scene = (window as PondWindow).inspectedPond;
-    const texture = scene.textures.get('swan');
-    const kinds = ['swimming', 'flight', 'eating'] as const;
-    const checks = [];
-    const sheets = kinds.map(kind => {
-      const columns = kind === 'eating' ? 3 : 4;
-      const canvas = document.createElement('canvas'); canvas.width = columns*250; canvas.height = directions.length*180;
-      const ctx = canvas.getContext('2d')!; ctx.fillStyle = '#b8cdb4'; ctx.fillRect(0,0,canvas.width,canvas.height); ctx.imageSmoothingEnabled = false;
-      for (const [row, direction] of directions.entries()) {
-        const scales = [];
-        for (let col = 0; col < columns; col++) {
-          const name = kind === 'flight' ? `swan-flight-${direction}-${col}` : `swan-${direction}-${kind === 'eating' ? ['bite','chew','swallow'][col] : col}`;
-          if (!texture.has(name)) throw new Error('Missing pose '+name);
-          const f = texture.get(name), data = f.customData as AnimationFrameData & { bodyAnchor?: { x: number; y: number } };
-          const scale = 92/data.referenceHeight; scales.push(scale);
-          const pin = kind === 'flight' ? data.bodyAnchor! : data.waterline!;
-          const anchorError = Math.abs((pin.y-256)*scale-(kind === 'flight' ? 0 : .2*92));
-          checks.push({ name, anchorError, width: f.cutWidth*scale, height: f.cutHeight*scale,
-            inside: f.cutX>=0 && f.cutY>=0 && f.cutX+f.cutWidth<=f.source.width && f.cutY+f.cutHeight<=f.source.height });
-          const x=col*250+125, y=row*180+112;
-          ctx.drawImage(f.source.image,f.cutX,f.cutY,f.cutWidth,f.cutHeight,x+(f.x-256)*scale,y+(f.y-256)*scale,f.cutWidth*scale,f.cutHeight*scale);
-          ctx.fillStyle='#284437';ctx.font='13px sans-serif';ctx.fillText(name,col*250+10,row*180+168);
-          ctx.fillStyle='#e77f3e';ctx.fillRect(x-1,y-1,2,2);
-        }
-        if (new Set(scales).size !== 1) throw new Error('Pose scale changed during '+kind+' '+direction);
+    for (let tick = 0; tick < 320 && scene.world.swan.phase === 'waiting'; tick++) scene.world.step(.05);
+    const swan = scene.world.animals.find(a => a.profile.id === 'swan')!;
+    const { paint, crop, delta, signature } = window.pondProbe;
+    scene.world.paused = true;
+    scene.world.animals = [];
+    paint();
+    // Leave room for the full wingspan, including the upstroke.
+    const sample = () => crop(400, 90, 400, 390);
+    const background = sample();
+    const sheet = document.createElement('canvas');
+    sheet.width = 8 * background.width; sheet.height = 3 * background.height;
+    const ctx = sheet.getContext('2d')!;
+    const results = [];
+    for (const [row, state] of (['roaming','flying','chewing'] as const).entries()) {
+      const poses = [];
+      for (let index = 0; index < 24; index++) {
+        const animal = { ...swan, x: 600, y: 389, state, heading: index * Math.PI / 12,
+          altitude: state === 'flying' ? 45 : 0,
+          flight: state === 'flying' ? { ...swan.flight!, elapsed: .6 + index / 48 } : null,
+          meal: state === 'chewing' ? { duration: 2.6, amount: 1 } : null,
+          chewLeft: state === 'chewing' ? 2.6 - index / 24 : 0 };
+        scene.world.animals = [animal];
+        paint();
+        const image = sample();
+        if (index % 3 === 0) ctx.putImageData(image, index / 3 * image.width, row * image.height);
+        const pose = scene.renderer2d.getPose(animal);
+        poses.push({ ...delta(background, image), signature: signature(image), x: pose.x, y: pose.y });
       }
-      return { kind, png:canvas.toDataURL('image/png').split(',')[1] };
-    });
-    return { checks, sheets, frameCount: Object.keys(texture.frames).filter(name => !name.startsWith('__BASE')).length };
-  }, DIRECTIONS);
-  expect(result.frameCount).toBe(88); expect(result.checks).toHaveLength(88);
-  for (const check of result.checks) {
-    expect(check.inside).toBe(true); expect(check.anchorError).toBeLessThan(.5);
-    expect(check.width).toBeGreaterThan(30); expect(check.width).toBeLessThan(210);
-    expect(check.height).toBeGreaterThan(30); expect(check.height).toBeLessThan(160);
+      results.push({ state, poses });
+    }
+    return { results, png: sheet.toDataURL().split(',')[1] };
+  });
+  for (const row of review.results) {
+    expect(new Set(row.poses.map(p => p.signature)).size).toBe(24);
+    for (const pose of row.poses) {
+      expect(pose.pixels).toBeGreaterThan(600);
+      expect(pose.width).toBeGreaterThan(25);
+      expect(pose.height).toBeGreaterThan(30);
+      expect(pose.x).toBe(600);
+      expect(pose.y).toBe(row.poses[0].y);
+    }
   }
-  for (const sheet of result.sheets) await writeFile(testInfo.outputPath(`swan-${sheet.kind}-frames.png`),Buffer.from(sheet.png,'base64'));
+  await writeFile(testInfo.outputPath('swan-turns.png'), Buffer.from(review.png, 'base64'));
 });

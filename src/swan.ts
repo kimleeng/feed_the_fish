@@ -7,12 +7,25 @@ export const SWAN: AnimalProfile = {
   speed: 42, vision: 320, bite: 1, chew: 2.6, turnRate: 1.3,
   size: 92, count: 1, tint: 0xffffff, movement: 'glide',
   // Passage flights bring it into and out of the garden; it paddles to food.
-  flight: { minDistance: Infinity, maxDistance: 320, speed: 230, height: 70, flapRate: 5 },
+  flight: { minDistance: Infinity, maxDistance: 320, speed: 390, height: 70, flapRate: 5 },
   description: 'A white visitor with a long curved neck, drawn to a quietly generous pond.',
 };
 
 export type SwanPhase = 'away' | 'waiting' | 'arriving' | 'visiting' | 'departing';
 export type SwanPassage = 'arrival' | 'departure';
+// An arriving swan is already airborne. Only the water end of either
+// passage needs time to brake or build up speed.
+export const SWAN_RAMP_SECONDS = { arrival: .5, departure: .56 };
+
+// Distance in seconds of full-speed flight, measured from the water end.
+// Integrate a smoothstep velocity so the ramp covers half as much ground
+// as cruising for the same time, independent of the frame rate.
+export function swanCruiseTime(secondsFromWater: number, ramp: number): number {
+  if (secondsFromWater >= ramp) return secondsFromWater - ramp / 2;
+  const u = secondsFromWater / ramp;
+  return secondsFromWater * u * u * (1 - u / 2);
+}
+
 interface PondBounds extends Point { rx: number; ry: number }
 
 /** One repeatable visit, triggered only by a real turtle bite while away. */

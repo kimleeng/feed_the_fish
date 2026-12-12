@@ -34,11 +34,11 @@ test('one handful can send a bird flying while another bird paddles with its boo
     world.paused = true; scene.update(1000, 0);
     return { rolls, birds: birds.map(bird => ({ state: bird.state, boosting: bird.boosting,
       charge: bird.boostCharge, choices: bird.flightChoices,
-      atlas: (scene.children.getByName('animal-' + bird.id) as Phaser.GameObjects.Sprite).texture.key })) };
+      raised: scene.renderer2d.getPose(bird).y < bird.y - 5 })) };
   });
   expect(result.rolls).toBe(2);
-  expect(result.birds[0]).toMatchObject({ state: 'flying', boosting: false, charge: 1, choices: { 1: true }, atlas: 'bird-flyers' });
-  expect(result.birds[1]).toMatchObject({ state: 'approaching', boosting: true, choices: { 1: false }, atlas: 'bird-swimmers' });
+  expect(result.birds[0]).toMatchObject({ state: 'flying', boosting: false, charge: 1, choices: { 1: true }, raised: true });
+  expect(result.birds[1]).toMatchObject({ state: 'approaching', boosting: true, choices: { 1: false }, raised: false });
   expect(result.birds[1].charge).toBeCloseTo(0.825);
   await page.screenshot({ path: testInfo.outputPath('mixed-flight-and-paddle.png'), fullPage: true });
 });
@@ -56,12 +56,6 @@ for (const viewport of [{ width: 1440, height: 960 }, { width: 390, height: 844 
       const fish = world.animals.filter(animal => animal.profile.id === 'carp').slice(0, 2);
       const duck = world.animals.find(animal => animal.profile.id === 'duck')!;
       const selected = [...fish, duck];
-      const fishLayer = scene.children.getByName('fish-layer') as Phaser.GameObjects.Container;
-      for (const animal of world.animals) {
-        const sprite = (animal.profile.kind === 'bird' ? scene.children : fishLayer).getByName('animal-' + animal.id) as Phaser.GameObjects.Sprite;
-        sprite.setVisible(selected.includes(animal));
-        if (animal.profile.kind === 'turtle') (scene.children.getByName('turtle-head-' + animal.id) as Phaser.GameObjects.Sprite).setVisible(false);
-      }
       world.animals = selected;
       selected.forEach((animal, index) => Object.assign(animal, { x: 480, y: 290 + index * 100, heading: 0 }));
       fish[1].lastAteAt = 0; fish[1].totalEaten = 0.65; fish[1].boostCharge = 0.2;
@@ -104,10 +98,8 @@ for (const viewport of [{ width: 1440, height: 960 }, { width: 390, height: 844 
       meters.setVisible(true);
       const nearAnimal = ids.map(id => {
         const animal = scene.world.animals.find(animal => animal.id === id)!;
-        const layer = animal.profile.kind === 'bird' ? scene.children
-          : scene.children.getByName('fish-layer') as Phaser.GameObjects.Container;
-        const sprite = layer.getByName('animal-' + id) as Phaser.GameObjects.Sprite;
-        return { x: animal.x, top: sprite.y + (sprite.frame.y - sprite.displayOriginY) * sprite.scaleY, pixels: 0 };
+        const pose = scene.renderer2d.getPose(animal);
+        return { x: pose.x, top: pose.y, pixels: 0 };
       });
       let displayedPixels = 0;
       for (let index = 0; index < visible.full.length; index += 4) {
@@ -115,7 +107,7 @@ for (const viewport of [{ width: 1440, height: 960 }, { width: 390, height: 844 
           + Math.abs(visible.full[index + 2] - hidden.full[index + 2]);
         if (difference < 30) continue;
         const x = index / 4 % canvas.width, y = Math.floor(index / 4 / canvas.width);
-        for (const animal of nearAnimal) if (Math.abs(x - animal.x) < 12 && y < animal.top && y > animal.top - 12) animal.pixels++;
+        for (const animal of nearAnimal) if (Math.abs(x - animal.x) < 12 && y < animal.top && y > animal.top - 70) animal.pixels++;
       }
       for (let index = 0; index < visible.displayed.length; index += 4) {
         const difference = Math.abs(visible.displayed[index] - hidden.displayed[index])
@@ -139,7 +131,9 @@ for (const viewport of [{ width: 1440, height: 960 }, { width: 390, height: 844 
       return { lastAteAt: fish.lastAteAt, elapsed: world.elapsed, totalEaten: fish.totalEaten,
         boosting: fish.boosting, state: fish.state };
     });
-    expect(feeding).toMatchObject({ lastAteAt: feeding.elapsed, totalEaten: 0.65, boosting: false, state: 'chewing' });
+    expect(feeding).toMatchObject({ totalEaten: 0.65, boosting: false, state: 'chewing' });
+    // The bite happens on the first 60 Hz simulation substep of this 50 ms update.
+    expect(feeding.lastAteAt).toBeCloseTo(feeding.elapsed - 2 / 60, 6);
     const reset = await page.evaluate(() => {
       const scene = (window as InspectedWindow).inspectedPond;
       scene.restart();

@@ -1,11 +1,12 @@
 import './styles.css';
 import { createPond, type PondScene, type PondState } from './game.ts';
 import { SPECIES } from './simulation.ts';
-import { animalAtlas, animalFrame } from './appearance.ts';
+import { portrait as paintPortrait } from './garden.ts';
 import { COIN_PRICE, THROWS_PER_COIN, type VendingPhase } from './vending.ts';
 import { LUCKY_BONUS_POINTS } from './throws.ts';
 import { pelletStockLevel } from './pellet-stock-art.ts';
-import { HandIconDeck } from './hand-icon.ts';
+import { HandIconDeck, EMPTY_HAND_ICON } from './hand-icon.ts';
+import { paintHand, paintMachineCloseup } from './dispenser.ts';
 import { PondMusic } from './music.ts';
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -89,21 +90,16 @@ function updateDebugMetrics(state: PondState): void {
   }
 }
 
-function updateMachineFill(fillFraction: number, scene = pond): void {
-  const canvas = element<HTMLCanvasElement>('machine-fill');
+function updateMachineFill(fillFraction: number): void {
   const level = pelletStockLevel(fillFraction);
+  if (lastMachineFillLevel === level) return;
+  const canvas = element<HTMLCanvasElement>('machine-fill');
   canvas.hidden = level === 0;
   canvas.dataset.level = String(level);
-  if (lastMachineFillLevel === level || !scene?.textures.exists('pellet-stock')) return;
-  const frame = scene.textures.getFrame('pellet-stock', `stock-${level || 1}`)!;
-  canvas.width = frame.realWidth;
-  canvas.height = frame.realHeight;
-  const context = canvas.getContext('2d')!;
-  context.imageSmoothingEnabled = false;
-  if (level > 0) {
-    context.drawImage(frame.source.image as HTMLImageElement, frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight,
-      frame.x, frame.y, frame.cutWidth, frame.cutHeight);
-  }
+  element('machine-empty').hidden = level !== 0;
+  const brush = canvas.getContext('2d')!;
+  if (level > 0) paintMachineCloseup(brush, level);
+  else brush.clearRect(0, 0, canvas.width, canvas.height);
   lastMachineFillLevel = level;
 }
 try { best = Number(localStorage.getItem('feed-the-fish-best-score')) || 0; } catch { /* Storage is optional. */ }
@@ -138,13 +134,15 @@ element('insert-coin').addEventListener('click', () => { pond.buyPellets(); });
 machine.addEventListener('cancel', event => { if (pond.world.machine.busy) event.preventDefault(); });
 document.addEventListener('pond:ready', event => {
   const scene = (event as CustomEvent<PondScene>).detail;
+  paintMachineCloseup(element<HTMLCanvasElement>('machine-empty').getContext('2d')!, 0);
+  paintHand(element<HTMLCanvasElement>('collection-palm').getContext('2d')!, EMPTY_HAND_ICON, true);
   scene.setDebugMode(debugMode);
-  updateMachineFill(scene.world.machine.fillFraction, scene);
+  updateMachineFill(scene.world.machine.fillFraction);
   for (const profile of SPECIES) {
     const portrait = document.querySelector<HTMLImageElement>('[data-species="' + profile.id + '"]')!;
-    portrait.src = scene.textures.getBase64(animalAtlas(profile.kind), animalFrame(profile.texture, 'e'));
+    portrait.src = paintPortrait(scene.world.animals.find(a => a.profile === profile)!);
   }
-  const carpPortrait = scene.textures.getBase64('fish-swimmers', animalFrame('koi', 'e'));
+  const carpPortrait = document.querySelector<HTMLImageElement>('[data-species="koi"]')!.src;
   for (const icon of document.querySelectorAll<HTMLElement>('.brand-fish')) {
     icon.style.backgroundImage = `url(${carpPortrait})`;
     icon.style.backgroundSize = 'contain';
@@ -244,10 +242,14 @@ document.addEventListener('pond:state', event => {
   updateDebugMetrics(state);
   music?.setPlaying(soundOn && !state.paused && !document.hidden);
   element('food-count').textContent = String(state.handfuls);
-  const hand = element('hand-icon');
+  const hand = element<HTMLCanvasElement>('hand-icon');
   const handFrame = handIcons.update(state.handPreviewId, state.handfuls > 0, state.nextHandLucky);
-  hand.dataset.frame = String(handFrame);
-  hand.style.backgroundPosition = `${handFrame % 4 / 3 * 100}% ${Math.floor(handFrame / 4) / 3 * 100}%`;
+  if (hand.dataset.frame !== String(handFrame)) {
+    hand.dataset.frame = String(handFrame);
+    const brush = hand.getContext('2d')!;
+    brush.clearRect(0, 0, hand.width, hand.height);
+    paintHand(brush, handFrame);
+  }
   hand.classList.toggle('is-lucky', state.handfuls > 0 && state.nextHandLucky);
   element('food-bar').style.width = Math.min(100, state.handfuls / THROWS_PER_COIN * 100) + '%';
   element('fish-count').textContent = String(state.fish);
@@ -290,7 +292,6 @@ document.addEventListener('pond:state', event => {
 });
 element('coin-price').textContent = money(COIN_PRICE);
 element('serving-count').textContent = String(THROWS_PER_COIN);
-element('insert-coin').querySelector('span')!.textContent = String(COIN_PRICE);
 element('insert-coin').setAttribute('aria-label', 'Insert ' + money(COIN_PRICE) + ' coin');
 element('refill-button').querySelector('span')!.textContent = money(COIN_PRICE);
 pond = createPond();

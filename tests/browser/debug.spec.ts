@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from './render-probe.ts';
+import type { Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import type Phaser from 'phaser';
 import type { PondScene } from '../../src/game.ts';
@@ -18,11 +19,27 @@ async function visibility(page: Page) {
   return page.evaluate(() => {
     const scene = (window as InspectedWindow).inspectedPond;
     const turtle = scene.world.animals.find(animal => animal.profile.kind === 'turtle')!;
-    const layer = scene.children.getByName('fish-layer') as Phaser.GameObjects.Container;
-    const body = layer.getByName('animal-' + turtle.id) as Phaser.GameObjects.Sprite;
+    const { paint, crop, delta } = window.pondProbe;
+    const paused = scene.world.paused;
+    scene.world.paused = true;
+    const animals = scene.world.animals;
+    paint();
+    const before = crop(turtle.x - 25, turtle.y - 20, 50, 40);
+    scene.world.animals = animals.filter(a => a !== turtle);
+    paint();
+    const without = crop(turtle.x - 25, turtle.y - 20, 50, 40);
+    scene.world.animals = animals;
+    paint();
     const meters = scene.children.getByName('animal-boost-meters') as Phaser.GameObjects.Graphics;
-    return { debug: scene.debugMode, turtle: body.visible && body.alpha > 0,
-      meters: meters.visible && meters.commandBuffer.length > 0 };
+    const all = crop(0, 0, 1200, 800);
+    meters.setVisible(false);
+    paint();
+    const meterPixels = delta(all, crop(0, 0, 1200, 800)).pixels;
+    meters.setVisible(true);
+    paint();
+    scene.world.paused = paused;
+    return { debug: scene.debugMode, turtle: delta(before, without).pixels > 25,
+      meters: meterPixels > 50 };
   });
 }
 
@@ -102,9 +119,10 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
 
     await page.evaluate(() => {
       const scene = (window as InspectedWindow).inspectedPond;
-      scene.world.paused = false; scene.update(2000, 100); scene.togglePause();
+      // Stay clear of the 0.15 s display-rounding boundary after substeps.
+      scene.world.paused = false; scene.update(2000, 100); scene.update(2010, 10); scene.togglePause();
     });
-    await expect(fishRow.locator('td').nth(3)).toHaveText('93% · active');
+    await expect(fishRow.locator('td').nth(3)).toHaveText('92% · active');
     await expect(page.locator('#debug-clock')).toHaveText('Paused · 0.2s');
     await page.getByRole('button', { name: 'Assist mode', exact: true }).click();
     await expect(page.locator('#debug-panel')).toBeVisible();

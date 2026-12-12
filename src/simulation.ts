@@ -7,7 +7,7 @@ import { MachineEmployee } from './restocking.ts';
 import { WindSimulation } from './wind.ts';
 import { eatingDuration, type Meal } from './eating.ts';
 import { createAnimalEnergy, recordFeeding, stepAnimalBoost, type AnimalEnergy } from './animal-energy.ts';
-import { SWAN, SwanVisit, type SwanPassage } from './swan.ts';
+import { SWAN, SWAN_RAMP_SECONDS, swanCruiseTime, SwanVisit, type SwanPassage } from './swan.ts';
 
 export type AnimalKind = 'fish' | 'bird' | 'turtle';
 export type MovementPattern = 'glide' | 'meander' | 'shoal' | 'paddle' | 'sweep' | 'drift' | 'amble';
@@ -293,7 +293,7 @@ export class PondSimulation {
     if (pattern === 'paddle') return { destination: animal.destination, pace: 0.38, bend: Math.sin(t * 1.1 + animal.phase) * 0.3 };
     if (pattern === 'meander') return { destination: animal.destination, pace: 0.38, bend: Math.sin(t * 0.75 + animal.phase) * 0.5 };
     if (pattern === 'amble') return { destination: animal.destination, pace: 0.3, bend: Math.sin(t * 0.35 + animal.phase) * 0.16 };
-    return { destination: animal.destination, pace: 0.26, bend: 0 };
+    return { destination: animal.destination, pace: animal.profile.id === SWAN.id ? .48 : .26, bend: 0 };
   }
 
   private swimmingHeading(animal: Animal, destination: Point, bend: number): number {
@@ -305,10 +305,13 @@ export class PondSimulation {
       if (other === animal || !shareCollisionLayer(animal, other)) continue;
       const dx = other.x - animal.x, dy = other.y - animal.y;
       const gap = Math.hypot(dx, dy);
-      const room = (animalCollisionRadius(animal) + animalCollisionRadius(other)) * 1.8;
+      // Leave space for the raised wings while cruising. Birds still crowd
+      // together around food, where the normal collision cores take over.
+      const cruising = animal.profile.kind === 'bird' && animal.state === 'roaming';
+      const room = (animalCollisionRadius(animal) + animalCollisionRadius(other)) * (cruising ? 5 : 1.8);
       if (gap >= room || gap < 0.0001) continue;
       const toward = { x: dx / gap, y: dy / gap };
-      const pressure = 1 - gap / room;
+      const pressure = (1 - gap / room) * (cruising ? 2 : 1);
       x -= toward.x * pressure * 0.8;
       y -= toward.y * pressure * 0.8;
       // A small turn to the right prevents two animals meeting head-on from stalling.
@@ -378,9 +381,10 @@ export class PondSimulation {
 
   private startFlight(animal: Animal, destination: Point, passage?: SwanPassage): void {
     const profile = animal.profile.flight!;
+    const overhead = passage ? SWAN_RAMP_SECONDS[passage] / 2 : BIRD_TAKEOFF_SECONDS + BIRD_LANDING_SECONDS;
     animal.flight = {
       origin: { x: animal.x, y: animal.y }, destination: { ...destination }, elapsed: 0, passage,
-      duration: BIRD_TAKEOFF_SECONDS + distance(animal, destination) / profile.speed + BIRD_LANDING_SECONDS,
+      duration: distance(animal, destination) / profile.speed + overhead,
     };
     animal.heading = Math.atan2(destination.y - animal.y, destination.x - animal.x);
     animal.state = passage === 'arrival' ? 'flying' : 'taking-off';
@@ -391,26 +395,27 @@ export class PondSimulation {
     const flight = animal.flight!;
     flight.elapsed = Math.min(flight.duration, flight.elapsed + dt);
     const t = flight.elapsed / flight.duration;
-    // Steady travel and one altitude curve make the entire trip a parabola;
-    // animation states never split movement into climb, cruise, and descent.
-    animal.x = flight.origin.x + (flight.destination.x - flight.origin.x) * t;
-    animal.y = flight.origin.y + (flight.destination.y - flight.origin.y) * t;
-    animal.altitude = 4 * t * (1 - t) * animal.profile.flight!.height;
+    const height = animal.profile.flight!.height;
+    let travel = t;
     animal.moving = true;
-    animal.state = flight.elapsed < BIRD_TAKEOFF_SECONDS ? 'taking-off'
-      : flight.elapsed < flight.duration - BIRD_LANDING_SECONDS ? 'flying' : 'landing';
-    if (flight.passage === 'arrival') {
-      // Enter already aloft and descend onto the pond, without a phantom takeoff.
-      animal.altitude = animal.profile.flight!.height * (1 - t * t * (3 - 2 * t));
-      animal.state = flight.elapsed < flight.duration - BIRD_LANDING_SECONDS ? 'flying' : 'landing';
-    } else if (flight.passage === 'departure') {
-      // Climb and remain airborne until beyond the garden; never land on the bank.
-      const climb = Math.min(1, t / .55);
-      animal.altitude = animal.profile.flight!.height * climb * climb * (3 - 2 * climb);
-      animal.state = flight.elapsed < BIRD_TAKEOFF_SECONDS ? 'taking-off' : 'flying';
-      if (flight.elapsed >= flight.duration) return; // Removed after the animal loop.
+    if (flight.passage) {
+      const arriving = flight.passage === 'arrival';
+      const ramp = SWAN_RAMP_SECONDS[flight.passage];
+      const fromWater = arriving ? flight.duration - flight.elapsed : flight.elapsed;
+      const fraction = swanCruiseTime(fromWater, ramp) / (flight.duration - ramp / 2);
+      travel = arriving ? 1 - fraction : fraction;
+      const climb = arriving ? 1 - t : Math.min(1, t / .55);
+      animal.altitude = height * climb * climb * (3 - 2 * climb);
+      animal.state = fromWater >= ramp ? 'flying' : arriving ? 'landing' : 'taking-off';
+    } else {
+      // The resident birds' short hops are steady, parabolic flights.
+      animal.altitude = 4 * t * (1 - t) * height;
+      animal.state = flight.elapsed < BIRD_TAKEOFF_SECONDS ? 'taking-off'
+        : flight.elapsed < flight.duration - BIRD_LANDING_SECONDS ? 'flying' : 'landing';
     }
-    if (flight.elapsed >= flight.duration) {
+    animal.x = flight.origin.x + (flight.destination.x - flight.origin.x) * travel;
+    animal.y = flight.origin.y + (flight.destination.y - flight.origin.y) * travel;
+    if (flight.elapsed >= flight.duration && flight.passage !== 'departure') {
       animal.flight = null; animal.altitude = 0; animal.state = 'approaching'; animal.moving = false;
       if (flight.passage === 'arrival') this.swan.land();
       this.birdSplashes.push({ x: animal.x, y: animal.y, animal: animal.id, phase: 'landing' });

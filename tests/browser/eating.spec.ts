@@ -1,7 +1,7 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from './render-probe.ts';
+import type { Page } from '@playwright/test';
 import type Phaser from 'phaser';
 import type { PondScene } from '../../src/game.ts';
-import type { AnimationFrameData } from '../../src/animation-frames.ts';
 
 type PondWindow = Window & { inspectedPond: PondScene };
 async function arrive(page: Page) {
@@ -12,74 +12,51 @@ async function arrive(page: Page) {
   await expect(page.locator('#loading')).toBeHidden();
 }
 
-test('real meals use distinct eating drawings in every direction, keep anchors, and return to swimming', async ({ page }, testInfo) => {
+test('real meals animate in every direction without changing anchors or feeding twice', async ({ page }, testInfo) => {
   await arrive(page);
   const results = await page.evaluate(() => {
     const scene = (window as PondWindow).inspectedPond;
-    scene.scene.pause(); scene.world.paused = true;
-    const layer = scene.children.getByName('fish-layer') as Phaser.GameObjects.Container;
-    const animals = ['koi', 'carp', 'minnow', 'duck', 'gull', 'coot', 'musk-turtle']
-      .map(id => scene.world.animals.find(animal => animal.profile.id === id)!);
-    const directions = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'];
-    const review = document.createElement('canvas'); review.id = 'eating-review'; review.width = 1440; review.height = 840;
-    const ctx = review.getContext('2d')!; ctx.fillStyle = '#dce6d7'; ctx.fillRect(0, 0, review.width, review.height);
-    ctx.imageSmoothingEnabled = false; ctx.font = '12px monospace';
-    const results = [];
-    for (const [row, animal] of animals.entries()) for (const [column, direction] of directions.entries()) {
-      Object.assign(animal, { x: 600, y: 389, heading: column * Math.PI / 4, state: 'roaming', chewLeft: 0,
-        meal: null, surfaceLeft: 2, moving: false });
-      scene.world.animals = [animal]; scene.world.food = [];
-      // Synchronize sprites after replacing the population: visitors now leave
-      // the renderer along with the simulation instead of retaining stale art.
-      scene.update(0, 0);
-      const sprite = animal.profile.kind === 'turtle'
-        ? scene.children.getByName('turtle-head-' + animal.id) as Phaser.GameObjects.Sprite
-        : (animal.profile.kind === 'bird' ? scene.children : layer).getByName('animal-' + animal.id) as Phaser.GameObjects.Sprite;
-      function draw(slot: number) {
-        const frame = sprite.frame, scale = sprite.scaleX * 1.7;
-        const x = column * 180 + (slot % 2) * 86 + 45, y = row * 120 + Math.floor(slot / 2) * 48 + 35;
-        ctx.drawImage(frame.source.image as CanvasImageSource, frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight,
-          x + (frame.x - sprite.displayOriginX) * scale, y + (frame.y - sprite.displayOriginY) * scale, frame.cutWidth * scale, frame.cutHeight * scale);
+    scene.scene.pause();
+    const world = scene.world;
+    const { paint, crop, signature } = window.pondProbe;
+    const models = ['koi', 'carp', 'minnow', 'duck', 'gull', 'coot', 'musk-turtle']
+      .map(id => world.animals.find(a => a.profile.id === id)!);
+    const results: { species: string; heading: number; poses: number; unchanged: boolean }[] = [];
+    for (let heading = 0; heading < 8; heading++) {
+      world.animals = models.map((a, i) => ({ ...a, idle: null, nextIdleAt: Infinity,
+        x: 365 + i % 4 * 150, y: 315 + Math.floor(i / 4) * 145, heading: heading * Math.PI / 4 }));
+      world.food = world.animals.map((a, id) => ({ id, throwId: id, x: a.x, y: a.y, origin: { x: a.x, y: a.y },
+        target: { x: a.x, y: a.y }, amount: a.profile.bite, age: 0, phase: 'water', launchHeight: 0,
+        flightTime: 1, flightDuration: 1, height: 0, releaseAt: 0, arcScale: 1, lucky: false, bonusClaimed: false }));
+      world.paused = false;
+      world.step(.01);
+      world.paused = true;
+      world.bites = [];
+      const eaten = world.eatenFood;
+      const hashes = models.map(() => new Set<number>());
+      for (const progress of [0, .1, .25, .4, .55, .7, .85, .96, 1]) {
+        for (const a of world.animals) {
+          a.chewLeft = a.meal!.duration * (1 - progress);
+          a.surfaceLeft = a.surfaceDuration - Math.max(.5, a.meal!.duration * progress);
+        }
+        paint();
+        world.animals.forEach((a, i) => {
+          const pose = scene.renderer2d.getPose(a);
+          if (pose.x !== a.x || pose.y !== a.y) throw new Error('Moved while eating');
+          hashes[i].add(signature(crop(a.x - 55, a.y - 60, 110, 108)));
+        });
       }
-      draw(0);
-      scene.world.food = [{ id: 999, throwId: 999, x: 600, y: 389, origin: { x: 600, y: 389 }, target: { x: 600, y: 389 },
-        amount: animal.profile.bite, age: 0, phase: 'water', launchHeight: 0, flightTime: 1, flightDuration: 1,
-        height: 0, releaseAt: 0, arcScale: 1, lucky: false, bonusClaimed: false }];
-      animal.surfaceLeft = 0;
-      scene.world.paused = false; scene.world.step(.01); scene.world.paused = true;
-      const eaten = scene.world.eatenFood;
-      scene.world.bites = [];
-      const samples = [];
-      for (const progress of [0, .25, .4, .55, .7, .84, .96, 1]) {
-        animal.chewLeft = animal.meal!.duration * (1 - progress);
-        animal.surfaceLeft = animal.surfaceDuration - Math.max(.5, animal.meal!.duration * progress);
-        scene.update(0, 0);
-        const data = sprite.frame.customData as AnimationFrameData;
-        const anchorError = data.waterline ? Math.abs((data.waterline.y - sprite.displayOriginY) * sprite.scaleY - animal.profile.size * .2)
-          : data.surfaceOffset ? Math.hypot(
-            (sprite.frame.x + sprite.frame.cutWidth / 2 - sprite.displayOriginX) * sprite.scaleX - data.surfaceOffset.x * animal.profile.size,
-            (sprite.frame.y + sprite.frame.cutHeight / 2 - sprite.displayOriginY) * sprite.scaleY - data.surfaceOffset.y * animal.profile.size) : 0;
-        samples.push({ progress, frame: sprite.frame.name, atlas: sprite.texture.key,
-          exists: sprite.texture.has(sprite.frame.name), scale: sprite.scaleX, uniform: sprite.scaleX === sprite.scaleY, anchorError });
-        if (progress === 0) draw(1); if (progress === .25) draw(2); if (progress === .84) draw(3);
-      }
-      ctx.fillStyle = '#334d3b'; ctx.fillText(`${animal.profile.id} ${direction}`, column * 180 + 4, row * 120 + 114);
-      results.push({ species: animal.profile.id, kind: animal.profile.kind, direction, samples, eatenUnchanged: eaten === scene.world.eatenFood });
+      world.animals.forEach((a, i) => results.push({ species: a.profile.id, heading, poses: hashes[i].size,
+        unchanged: eaten === world.eatenFood }));
     }
-    document.body.append(review);
     return results;
   });
   expect(results).toHaveLength(56);
-  for (const animal of results) {
-    expect(animal.eatenUnchanged).toBe(true);
-    const feeding = animal.samples.filter(sample => sample.atlas === 'animal-eating');
-    expect(new Set(feeding.map(sample => sample.frame)).size).toBe(animal.kind === 'fish' ? 2 : 3);
-    expect(new Set(feeding.map(sample => sample.scale)).size).toBe(1);
-    expect(animal.samples.every(sample => sample.exists && sample.uniform && sample.anchorError < .2)).toBe(true);
-    expect(animal.samples[0].frame).toBe(`${animal.species}-${animal.direction}-bite`);
-    expect(animal.samples.at(-1)!.atlas).toBe(animal.kind === 'fish' ? 'fish-swimmers' : animal.kind === 'bird' ? 'bird-swimmers' : 'turtle-swimmer');
+  for (const result of results) {
+    expect(result.unchanged).toBe(true);
+    expect(result.poses, result.species).toBeGreaterThan(2);
   }
-  await page.locator('#eating-review').screenshot({ path: testInfo.outputPath('all-eating-directions.png') });
+  await page.screenshot({ path: testInfo.outputPath('finished-feeding.png'), fullPage: true });
 });
 
 for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
@@ -88,14 +65,10 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
     await arrive(page);
     const prepare = async () => page.evaluate(() => {
       const scene = (window as PondWindow).inspectedPond;
-      scene.scene.pause(); scene.world.paused = false;
+      if (!scene.scene.isPaused()) scene.scene.pause();
+      scene.world.paused = false;
       const selected = ['koi', 'carp', 'minnow', 'duck', 'gull', 'coot', 'musk-turtle']
         .map(id => scene.world.animals.find(animal => animal.profile.id === id)!);
-      const layer = scene.children.getByName('fish-layer') as Phaser.GameObjects.Container;
-      for (const animal of scene.world.animals) {
-        const sprite = (animal.profile.kind === 'bird' ? scene.children : layer).getByName('animal-' + animal.id) as Phaser.GameObjects.Sprite;
-        sprite.setVisible(selected.includes(animal));
-      }
       scene.world.animals = selected;
       selected.forEach((animal, index) => Object.assign(animal, { x: 510 + index % 3 * 90, y: 320 + Math.floor(index / 3) * 80,
         heading: Math.PI / 2, chewLeft: 0, meal: null, state: 'roaming' }));
@@ -135,72 +108,45 @@ test('feeding carp pitch up with only their lips above reflections in every dire
   const results = await page.evaluate(async () => {
     const scene = (window as PondWindow).inspectedPond;
     scene.scene.pause(); scene.world.paused = true;
-    const water = scene.children.getByName('water-surface') as Phaser.GameObjects.Container;
-    const layer = scene.children.getByName('fish-layer') as Phaser.GameObjects.Container;
-    const mouths = scene.children.getByName('fish-mouths') as Phaser.GameObjects.Container;
-    const fish = ['koi', 'carp', 'minnow'].map(id => scene.world.animals.find(animal => animal.profile.id === id)!);
-    const directions = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'];
-    for (const child of layer.list) (child as Phaser.GameObjects.Sprite).setVisible(false);
-    for (const child of scene.children.list) if (child.name.startsWith('animal-')) (child as Phaser.GameObjects.Sprite).setVisible(false);
-    const sheet = document.createElement('canvas'); sheet.id = 'surface-feeding-review'; sheet.width = 1280; sheet.height = 540;
-    const ctx = sheet.getContext('2d')!; ctx.fillStyle = '#e6ecdf'; ctx.fillRect(0, 0, sheet.width, sheet.height);
-    ctx.font = '12px monospace'; ctx.imageSmoothingEnabled = false;
-    const snapshot = async () => {
-      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-      return scene.game.canvas.getContext('2d')!.getImageData(560, 349, 80, 80);
-    };
-    const results = [];
-    for (const [row, animal] of fish.entries()) for (const [column, direction] of directions.entries()) {
-      scene.world.animals = [animal];
-      Object.assign(animal, { x: 600, y: 389, heading: column * Math.PI / 4, state: 'roaming', meal: null, chewLeft: 0 });
-      scene.update(0, 0);
-      const base = layer.getByName('animal-' + animal.id) as Phaser.GameObjects.Sprite;
-      const body = layer.getByName('feeding-fish-' + animal.id) as Phaser.GameObjects.Sprite;
-      const mouth = mouths.getByName('fish-mouth-' + animal.id) as Phaser.GameObjects.Sprite;
-      base.setVisible(true);
-      scene.world.food = [{ id: 998, throwId: 998, x: 600, y: 389, origin: { x: 600, y: 389 }, target: { x: 600, y: 389 },
-        amount: animal.profile.bite, age: 0, phase: 'water', launchHeight: 0, flightTime: 1, flightDuration: 1,
-        height: 0, releaseAt: 0, arcScale: 1, lucky: false, bonusClaimed: false }];
-      scene.world.paused = false; scene.world.step(.01); scene.world.paused = true; scene.world.bites = [];
-      const duration = animal.meal!.duration;
-      const poses = [];
-      for (const [index, elapsed] of (row === 0 ? [.76, .34] : row === 1 ? [.584, .296] : [.322, .178]).entries()) {
-        animal.chewLeft = duration - elapsed; scene.update(0, 0);
-        const pixels = await snapshot();
-        const tile = document.createElement('canvas'); tile.width = 80; tile.height = 80; tile.getContext('2d')!.putImageData(pixels, 0, 0);
-        ctx.drawImage(tile, column * 160 + index * 80, row * 180 + 20, 80, 80);
-        const lip = (mouth.frame.customData as AnimationFrameData).surfaceMouth!;
-        poses.push({ frame: body.frame.name, mouthFrame: mouth.frame.name, cropped: mouth.isCropped, visible: mouth.visible,
-          bodyBelow: body.parentContainer!.depth < water.depth, mouthAbove: mouths.depth > water.depth,
-          aligned: body.x === mouth.x && body.y === mouth.y && body.scaleX === mouth.scaleX,
-          lipFraction: lip.h / mouth.frame.realHeight, alpha: mouth.alpha, baseAlpha: base.alpha });
-        if (index === 0) {
-          mouth.setVisible(false);
-          const submerged = await snapshot(); mouth.setVisible(true);
-          let revealed = 0;
-          for (let i = 0; i < pixels.data.length; i += 4) {
-            if (Math.abs(pixels.data[i] - submerged.data[i]) + Math.abs(pixels.data[i + 1] - submerged.data[i + 1]) + Math.abs(pixels.data[i + 2] - submerged.data[i + 2]) > 15) revealed++;
-          }
-          results.push({ species: animal.profile.id, direction, revealed, poses });
-        }
-      }
-      ctx.fillStyle = '#334d3b'; ctx.fillText(`${animal.profile.id} ${direction}`, column * 160 + 5, row * 180 + 120);
-      animal.chewLeft = .01;
-      scene.world.paused = false; scene.update(0, 20); scene.world.paused = true;
-      if (mouth.visible || body.visible || base.alpha < .8) throw new Error('Carp did not return beneath the surface');
-      base.setVisible(false);
+    const water = scene.children.getByName('water-surface') as Phaser.GameObjects.Graphics;
+    const layer = scene.children.getByName('fish-layer') as Phaser.GameObjects.Graphics;
+    const mouths = scene.children.getByName('fish-mouths') as Phaser.GameObjects.Graphics;
+    if (!(layer.depth < water.depth && mouths.depth > water.depth)) throw new Error('Invalid water order');
+    const fish = ['koi', 'carp', 'minnow'].map(id => scene.world.animals.find(a => a.profile.id === id)!);
+    const sheet = document.createElement('canvas'); sheet.id = 'surface-feeding-review'; sheet.width = 1280; sheet.height = 270;
+    const ctx = sheet.getContext('2d')!;
+    const { paint, crop, delta } = window.pondProbe;
+    const results: ReturnType<typeof delta>[] = [];
+    for (let col = 0; col < 8; col++) {
+      scene.world.animals = fish.map((a, i) => ({ ...a, x: 420 + i * 180, y: 389, heading: col * Math.PI / 4,
+        state: 'chewing', meal: { amount: a.profile.bite, duration: a.profile.chew }, chewLeft: a.profile.chew * .56 }));
+      const sample = () => {
+        paint();
+        return scene.world.animals.map(a => crop(a.x - 40, a.y - 40, 80, 80));
+      };
+      mouths.setVisible(true);
+      const above = sample();
+      mouths.setVisible(false);
+      const below = sample();
+      above.forEach((image, i) => {
+        ctx.putImageData(image, col * 160, i * 90);
+        ctx.putImageData(below[i], col * 160 + 80, i * 90);
+        results.push(delta(image, below[i]));
+      });
+      for (const a of scene.world.animals) { a.chewLeft = 0; a.meal = null; a.state = 'roaming'; }
+      const finished = sample();
+      mouths.setVisible(true);
+      sample().forEach((image, i) => {
+        if (delta(image, finished[i]).pixels) throw new Error('Carp lips still exposed');
+      });
     }
-    scene.restart();
-    if (mouths.list.length !== 46 || mouths.list.some(child => (child as Phaser.GameObjects.Sprite).visible)) throw new Error('New visit leaked surface mouths');
     document.body.append(sheet);
     return results;
   });
-  for (const fish of results) {
-    expect(fish.revealed, `${fish.species} ${fish.direction}: the lips visibly break the reflections`).toBeGreaterThan(2);
-    expect(fish.poses.map(pose => pose.frame)).toEqual([`${fish.species}-${fish.direction}-surface-bite`, `${fish.species}-${fish.direction}-surface-chew`]);
-    expect(fish.poses.every(pose => pose.aligned && pose.cropped && pose.visible && pose.bodyBelow && pose.mouthAbove &&
-      pose.frame === pose.mouthFrame && pose.lipFraction < .25 && pose.alpha > .99 && pose.baseAlpha < .01)).toBe(true);
+  expect(results).toHaveLength(24);
+  for (const diff of results) {
+    expect(diff.pixels).toBeGreaterThan(2);
+    expect(diff.height).toBeLessThan(30);
   }
   await page.locator('#surface-feeding-review').screenshot({ path: testInfo.outputPath('surfaced-carp-directions.png') });
 });
