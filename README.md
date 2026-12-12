@@ -1,8 +1,8 @@
 # Feed the fish
 
-## Play the 3D pond
+## Play in 3D or pixel art
 
-For a ready-to-play copy, open [Painted pond playtest](https://github.com/kimleeng/feed_the_fish/actions/runs/49020307755). While signed in to GitHub, download **Feed-the-Fish-3D** under **Artifacts**. Extract the ZIP and open `Feed-the-Fish-3D.html` in a browser. The file contains the game and all its artwork. The review script captures still frames and two videos of the visit at normal and reduced speed. GitHub keeps these downloads until 12 March 2027. The offline build command below recreates the game at any time.
+For a ready-to-play copy, open [Painted pond playtest](https://github.com/kimleeng/feed_the_fish/actions/runs/49028727926). While signed in to GitHub, download **Feed-the-Fish-3D** under **Artifacts**. Extract the ZIP and open `Feed-the-Fish-3D.html` in a browser. The file contains both games and their artwork. **Play in 2D** below the pond opens the original pixel-art version with the swan. **Play in 3D** returns to the painted garden. Switching starts a fresh visit. The other downloads include stills of both games, a full-speed visit, the swan landing in slow motion and a close-up of the walkers. GitHub keeps these downloads until 12 March 2027. The offline build command below recreates the game at any time.
 
 For local development, choose **Play in 3D** below the pond, or open `/?pond=3d` on the game server. The first visit brings the swan in over the right bank. The people on the path continue on their own once the visit starts. After two meals the swan flies away. Feed the turtle to invite it back. For the original hidden arrival, use `/?pond=3d&visit=quiet`.
 
@@ -15,24 +15,25 @@ Click the red pellet machine, insert a pretend coin and click the water where yo
 | **.** | Step forward by 1/60 of a second while paused |
 | **Space** | Throw toward the last point on the pond |
 
-The 3D mode needs WebGL 2. Browsers without it automatically use the classic pond. **Play in 2D** reloads the classic game and starts a fresh visit.
+The 3D mode needs WebGL 2. Browsers without it open the original pixel pond automatically. On the web server, `/` and `/?pond=classic` both open the pixel game. The intermediate painted canvas renderer remains available at `/?pond=painted` for artwork comparisons and regression tests.
 
 ### How the scene works
 
 Three.js draws the fixed-camera scene. Phaser handles the feeding controls, pellet flight and interface. The plants, buildings and pavement use the existing garden painting. The dispenser and keeper use their original paintings on depth-tested surfaces. The people and animals have new mesh geometry with textures drawn from the existing painted sheets.
 
 - `src/pond3d/movement.ts` converts between screen directions and the ground plane. Birds line up before takeoff. Swimming animals slow through a turn.
-- `birds.ts` bends the neck along a spline and moves the shoulder, wrist and tips of each wing. `fish.ts` carries a kick down the spine into the tail.
+- `pond3d/swan.ts` shapes the breast, neck and head with a continuous curve and anchors the bill to the skull. `pond3d/birds.ts` moves the shoulder, wrist and tips of each wing. `fish.ts` carries a kick down the spine into the tail.
 - `water.ts` combines the garden, submerged animals and a reflection of the flock. Depth changes how clearly the fish show through the water.
+- `pond3d/walk.ts` solves the knees from the ankle and hip positions, rolls the feet from heel to toe, and turns the shoulders against the pelvis. The shoes and trousers share their seam.
 - `tailor.ts`, `visitors.ts` and `boy.ts` use the painted contours to shape the clothes and heads. The wrist and the pellet trajectory share one release point.
 
 The [playtest workflow](https://github.com/kimleeng/feed_the_fish/actions/workflows/painted-pond.yml) builds these downloads for game changes on `codex/painted-pond-3d`. It has read-only repository access.
 
-After `npm run build:offline`, run `npm run review:3d` to capture six 2400 × 1600 frames of the standalone game. Set `CHROMIUM_EXECUTABLE_PATH` if Chromium is installed outside `/usr/bin/chromium`. Run `npm run review:3d -- test-results/painted-pond --movie` to also record the visit at 60 fps and a slower view of the landing. The recordings require FFmpeg with libx264. The recorder blocks outside asset requests and advances the game by a fixed interval for each frame. This makes the sequence repeatable even when the recording machine runs slowly.
+After `npm run build:offline`, run `npm run review:3d` to capture six 2400 × 1600 frames of the standalone game, switch into the pixel pond, verify a purchase and throw, capture the pixel swan, and return to 3D. Set `CHROMIUM_EXECUTABLE_PATH` if Chromium is installed outside `/usr/bin/chromium`. Run `npm run review:3d -- test-results/painted-pond --movie` to also record the visit at 60 fps, a slower view of the landing and a tracking shot along the path. The recordings require FFmpeg with libx264. The recorder blocks outside asset requests and advances the game by a fixed interval for each frame. This makes the sequence repeatable even when the recording machine runs slowly.
 
 ## Classic pond and shared rules
 
-The original game is a painted, untimed 2.5D browser game inspired by feeding fish at Tivoli Gardens in Copenhagen. The garden has an ivory Moorish facade, a Chinese-style pavilion, green ironwork, and benches facing the lake. A red pellet machine stands beside the dock. Insert a pretend 5 kr coin to collect enough food for ten throws.
+The original pixel game and the 3D garden share the same untimed feeding game inspired by Tivoli Gardens in Copenhagen. The garden has an ivory Moorish facade, a Chinese-style pavilion, green ironwork, and benches facing the lake. A red pellet machine stands beside the dock. Insert a pretend 5 kr coin to collect enough food for ten throws.
 
 There is no countdown or game-over screen. Throw a little food, watch the pond, and refill whenever you like. Unused throws carry over when you buy another serving. Points credit the amount fish and the secret turtle actually eat, and the food-share meter shows the fish's share of all eaten pellets. Your best kindness score is saved in this browser.
 
@@ -47,7 +48,7 @@ npm ci
 npm run dev
 ```
 
-Run `npm run build:offline` and open `dist/Feed-the-Fish-3D.html` for the 3D pond or `dist/Feed-the-Fish.html` for the classic game. The exporter embeds Phaser, the game, CSS and all paintings. It uses FFmpeg with libwebp when available and embeds PNGs otherwise. `npm run build` produces the standard web build. Both versions generate music and sound locally.
+Run `npm run build:offline` and open `dist/Feed-the-Fish-3D.html` for the 3D pond or `dist/Feed-the-Fish.html` for the classic game. Each HTML file includes Phaser, Three.js, the game, CSS, the paintings and the original pixel sheets. The original pixel sheets are embedded as PNGs and decode only when you open that mode. The exporter uses Sharp to encode the 3D paintings as WebP. The download workflow checks that the paintings loaded and samples the actual rendered frame before uploading the ZIP. `npm run build` produces the standard web build. Both versions generate music and sound locally.
 
 The header shows `v<package version>+<Git commit count>`, so each new commit gets
 a new build number. **Debug** shows the full commit hash and whether the source
@@ -97,7 +98,7 @@ Every animal stores `lastAteAt` and `totalEaten` independently of its current ea
 
 Boosts recharge while waiting, roaming, chewing, or flying. The base recharge takes 30 seconds with a recently-fed modifier of 1; hungry animals use a modifier of 2 for a **15-second full recharge**. When the 20-second meal window expires, recharge immediately returns to the hungry rate (an empty reserve after one meal therefore fills in 25 seconds if the animal does not eat again). Interrupted bursts retain their remaining charge and must refill before restarting. Waiting at an airborne pellet's landing point conserves the reserve. These settings and reusable energy helpers live in `src/animal-energy.ts`; the pond clock freezes them on pause, and a new visit resets history and energy.
 
-The classic renderer projects the animals onto the pond each frame. Painted carp bodies turn continuously, with a delayed stroke through the tail stalk, a separately hinged fan and moving fins. Carp tails, turtle legs and the resident birds' paddling rhythm respond to distance travelled, slowing to a gentle rhythm at rest. Each animal's speed limits the extra strokes a collision can cause. A swimming bird has a painted head and breast that turn and pitch between registered views. When it takes off, the wing angle, projected span and altitude follow the flight clock.
+The intermediate painted renderer at `/?pond=painted` projects the animals onto the pond each frame. Painted carp bodies turn continuously, with a delayed stroke through the tail stalk, a separately hinged fan and moving fins. Carp tails, turtle legs and the resident birds' paddling rhythm respond to distance travelled, slowing to a gentle rhythm at rest. Each animal's speed limits the extra strokes a collision can cause. A swimming bird has a painted head and breast that turn and pitch between registered views. When it takes off, the wing angle, projected span and altitude follow the flight clock.
 
 Eating uses the same pose and meal clocks as swimming. Carp repeatedly open their round, puckered mouths and close them while working a bite; young carp nibble faster. Birds dip their bills, work the food, and lift their heads to swallow. The turtle slowly opens and closes its mouth above the reflections. Full bites take 2.6 seconds for golden carp, 1.5 for common carp, 0.65 for young carp, 2.2 for mallards, 0.9 for gulls, 1.8 for coots, and 5.4 for the turtle. Smaller scraps shorten that meal in proportion to the amount eaten, down to 55% of the full duration. Animals finish before seeking another pellet. Food and points are counted once when the bite is taken; repeated mouth movements do not consume more. The simulation's meal clock controls every pose, including the final swallow and return to rest, so suspending the pond freezes the animation and a new visit clears it. Reduced motion retains these feeding cues.
 
@@ -113,7 +114,7 @@ The turtle stays hidden underwater between meals. During the feeding peek, its b
 
 A real turtle bite invites a white mute swan. After **10–15 seconds** of pond time, it flies in from beyond the garden and lands on the water. It paddles toward food, uses gentle idle habits between meals, and leaves after **two actual bites**, finishing the second feeding animation before taking off. Partial mouthfuls count as bites; throwing food nearby does not.
 
-The swan enters at 390 pond pixels per second with 2.5 wingbeats per second. It raises its head and flares its wings as it slows over the last half second. On the water it glides at about 20 pixels per second between meals. It takes 0.56 seconds to accelerate back to cruising speed and stays airborne as it leaves the garden. The flight profile and timing are in `src/swan.ts`.
+The swan enters at 390 pond pixels per second. It beats its wings about 2.2 times a second in 3D and 2.5 times a second in 2D. It raises its head and flares its wings as it slows over the last half second. On the water it glides at about 20 pixels per second between meals. It takes 0.56 seconds to accelerate back to cruising speed and stays airborne as it leaves the garden. The flight profile and timing are in `src/swan.ts`.
 
 Once the swan has flown out of view, another turtle feeding can invite it back. Feedings during the wait, arrival, visit, or departure do not postpone or queue another swan. There is at most one visitor swan, and it stays out of the field guide. The delay, flights, and meals pause with the pond; a new garden visit resets the invitation. Its food follows the ordinary bird rules, including floating pellets and no fish-only lucky bonus.
 
@@ -141,15 +142,15 @@ On the path, the renderer sorts visitors, the keeper and the machine by their co
 
 The distance travelled sets the walking rhythm. Each outfit has its own step length. A supporting foot stays on the paving as the other swings forward, with the shoes rolling from heel to toe and the knees bending to follow them. The arms swing opposite the legs and skirt hems trail the hips. As a visitor turns to watch the water, the head leads the shoulders and the feet draw together. The same joints animate small gestures at the rail.
 
-Open `/?walkReview=1` to review an adult and a child immediately in both directions on separate lanes. Matching ages have identical heights and travel speeds. The four walkers keep passing without stopping to watch the pond. **Begin a new visit** replays their opening positions. The previous `/?walkCompare=1` URL also opens this review.
+Open `/?pond=3d&walkReview=1` for the articulated 3D walkers or `/?walkReview=1` for the painted canvas review. An adult and a child walk in each direction on separate lanes. Matching ages have identical heights and travel speeds. The four walkers keep passing without stopping to watch the pond. **Begin a new visit** replays their opening positions. The previous `/?walkCompare=1` URL also opens this review.
 
 Animation follows actual distance covered, including approaches to the rail. Visitors brake before watching, stop while watching, and accelerate as they leave. Their route bends gently toward and away from the railing. The employee uses the same acceleration and braking, waits with both feet planted, and retains the existing reaching, lifting, pouring, and closing animations.
 
 ## Display and motion
 
-The simulation uses a fixed 1200 × 800 pond. The Canvas renderer selects a backing resolution in 25% steps up to 2400 × 1600 based on the visible area and device pixel ratio. The camera converts taps back to pond coordinates, including when a phone crops the sides. The painted garden and sprite atlases retain their original source resolutions.
+The simulation uses a fixed 1200 × 800 pond. The pixel game uses the original 1200 × 800 canvas with nearest-neighbour scaling. The painted games select a backing resolution in 25% steps up to 2400 × 1600 based on the visible area and device pixel ratio. The camera converts taps back to pond coordinates, including when a phone crops the sides. The painted garden and sprite atlases retain their original source resolutions.
 
-In 2D, Phaser handles the camera, input, clipping and game loop. The custom renderer uses separate passes below, at and above the surface. Integration steps are capped at 1/60 second, and turn smoothing takes the shortest arc across the angle boundary. Boosts add stroke time only while active, keeping the tail beat continuous as speed changes. The surface samples the garden in narrow bands and mirrors each bird from its registered waterline. Landing splashes and feeding rings follow pond time. Reduced motion keeps the reflections still and suppresses spray and extra body sway.
+In the painted canvas review, Phaser handles the camera, input, clipping and game loop. The custom renderer uses separate passes below, at and above the surface. Integration steps are capped at 1/60 second, and turn smoothing takes the shortest arc across the angle boundary. Boosts add stroke time only while active, keeping the tail beat continuous as speed changes. The surface samples the garden in narrow bands and mirrors each bird from its registered waterline. Landing splashes and feeding rings follow pond time. Reduced motion keeps the reflections still and suppresses spray and extra body sway.
 
 ### Turning the painted birds
 
@@ -195,10 +196,11 @@ Browser tests use system Chromium in the cloud. Elsewhere, set `CHROMIUM_EXECUTA
 
 ## Art and simulation
 
-The live game loads 17 painted sheets from `src/art/`. The transparent artwork is registered in the original image coordinates. Keep the dimensions and pivots aligned when replacing a painting. The field guide and header render the same animals as the pond.
+The painted garden loads 17 sheets from `src/art/`. The transparent artwork is registered in the original image coordinates. Keep the dimensions and pivots aligned when replacing a painting. The field guide and header render the same animals as the pond.
 
 | Module | Responsibility |
 | --- | --- |
+| `pixel-game.ts`, `pixel-art.ts`, `pixel-sheets.ts` | Load and draw the original Phaser sprites, field guide, pellet machine and hand icons |
 | `game.ts`, `display.ts`, `garden.ts` | Load art, size the display, map input, compose the garden and handle pellet effects |
 | `motion.ts`, `reflections.ts` | Track headings and stroke phases, project depth and altitude, paint wind, broken reflections and wakes |
 | `turn-surface.ts`, `waterfowl.ts`, `painted-swan.ts` | Register the painted views, project landmarks and sample intermediate angles |
@@ -211,6 +213,6 @@ The live game loads 17 painted sheets from `src/art/`. The transparent artwork i
 
 The Playwright tests capture the composited pond, compare turns and feeding poses, verify hand releases, and check touch positions across display scales. To inspect the swan’s arrival, turns and departure, run `npm run test:browser -- swan.spec.ts` and look in `test-results/`.
 
-### Archived artwork
+### Pixel artwork
 
-The earlier sprite sheets remain in `public/art/` for the historical [art review](docs/art-review.md), [throw review](docs/throw-review.md) and [walking audit](art-source/walking/README.md). Vite omits these files from production builds. The atlas builders, `npm run review:art` and `npm run review:hands` apply to those archived sources. Some original measurements still inform stride distances, collision sizes and release positions.
+The pixel pond uses the original sprites in `public/art/` from the swan release (`5d84c17`). See the [art review](docs/art-review.md), [throw review](docs/throw-review.md) and [walking audit](art-source/walking/README.md). Vite includes only the selected atlases, their referenced pages and the standalone images listed in `src/pixel-sheets.ts`. The atlas builders, `npm run review:art` and `npm run review:hands` apply to these sources. Some original measurements still inform stride distances, collision sizes and release positions.
