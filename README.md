@@ -1,10 +1,42 @@
 # Feed the fish
 
-A painted, untimed 2.5D browser game inspired by feeding fish at Tivoli Gardens in Copenhagen. The garden has an ivory Moorish facade, a Chinese-style pavilion, green ironwork, and benches facing the lake. A red round-globe pellet machine stands on the path beside the dock: click a 5 kr game coin, watch the brass handle spin, and hold out a hand for ten throws. The money counter records pretend spending during this visit; the game has no payment service.
+## Play the 3D pond
+
+For a ready-to-play copy, open [Painted pond playtest](https://github.com/kimleeng/feed_the_fish/actions/runs/49020307755). While signed in to GitHub, download **Feed-the-Fish-3D** under **Artifacts**. Extract the ZIP and open `Feed-the-Fish-3D.html` in a browser. The file contains the game and all its artwork. The review script captures still frames and two videos of the visit at normal and reduced speed. GitHub keeps these downloads until 12 March 2027. The offline build command below recreates the game at any time.
+
+For local development, choose **Play in 3D** below the pond, or open `/?pond=3d` on the game server. The first visit brings the swan in over the right bank. The people on the path continue on their own once the visit starts. After two meals the swan flies away. Feed the turtle to invite it back. For the original hidden arrival, use `/?pond=3d&visit=quiet`.
+
+Click the red pellet machine, insert a pretend coin and click the water where you want the pellets to land. In 3D the boy keeps the sack in his left hand and throws across his body for targets to his left.
+
+| Control | Action |
+| --- | --- |
+| **P** | Pause or resume |
+| **S** | Switch between full speed and quarter speed |
+| **.** | Step forward by 1/60 of a second while paused |
+| **Space** | Throw toward the last point on the pond |
+
+The 3D mode needs WebGL 2. Browsers without it automatically use the classic pond. **Play in 2D** reloads the classic game and starts a fresh visit.
+
+### How the scene works
+
+Three.js draws the fixed-camera scene. Phaser handles the feeding controls, pellet flight and interface. The plants, buildings and pavement use the existing garden painting. The dispenser and keeper use their original paintings on depth-tested surfaces. The people and animals have new mesh geometry with textures drawn from the existing painted sheets.
+
+- `src/pond3d/movement.ts` converts between screen directions and the ground plane. Birds line up before takeoff. Swimming animals slow through a turn.
+- `birds.ts` bends the neck along a spline and moves the shoulder, wrist and tips of each wing. `fish.ts` carries a kick down the spine into the tail.
+- `water.ts` combines the garden, submerged animals and a reflection of the flock. Depth changes how clearly the fish show through the water.
+- `tailor.ts`, `visitors.ts` and `boy.ts` use the painted contours to shape the clothes and heads. The wrist and the pellet trajectory share one release point.
+
+The [playtest workflow](https://github.com/kimleeng/feed_the_fish/actions/workflows/painted-pond.yml) builds these downloads for game changes on `codex/painted-pond-3d`. It has read-only repository access.
+
+After `npm run build:offline`, run `npm run review:3d` to capture six 2400 × 1600 frames of the standalone game. Set `CHROMIUM_EXECUTABLE_PATH` if Chromium is installed outside `/usr/bin/chromium`. Run `npm run review:3d -- test-results/painted-pond --movie` to also record the visit at 60 fps and a slower view of the landing. The recordings require FFmpeg with libx264. The recorder blocks outside asset requests and advances the game by a fixed interval for each frame. This makes the sequence repeatable even when the recording machine runs slowly.
+
+## Classic pond and shared rules
+
+The original game is a painted, untimed 2.5D browser game inspired by feeding fish at Tivoli Gardens in Copenhagen. The garden has an ivory Moorish facade, a Chinese-style pavilion, green ironwork, and benches facing the lake. A red pellet machine stands beside the dock. Insert a pretend 5 kr coin to collect enough food for ten throws.
 
 There is no countdown or game-over screen. Throw a little food, watch the pond, and refill whenever you like. Unused throws carry over when you buy another serving. Points credit the amount fish and the secret turtle actually eat, and the food-share meter shows the fish's share of all eaten pellets. Your best kindness score is saved in this browser.
 
-The pond opens directly with a compact hand counter, score, and feeding controls. **Assist mode** is off by default: the introduction, instructions, tips, food-share details, and field guide appear only when enabled. This lets players discover the wind and animal personalities by watching. The setting is saved in this browser when storage is available. Purchase price, serving size, and machine status remain visible in either mode.
+The pond opens directly with a compact hand counter, score, and feeding controls. **Assist mode** is off by default. The introduction, instructions, tips, food-share details, and field guide appear only when enabled. This lets players discover the wind and animal personalities by watching. The setting is saved in this browser when storage is available. Purchase price, serving size, and machine status remain visible in either mode.
 
 ## Develop
 
@@ -15,7 +47,7 @@ npm ci
 npm run dev
 ```
 
-For a single downloadable file, run `npm run build:offline` and open `dist/Feed-the-Fish.html` in a browser. The exporter embeds Phaser, the game, CSS and all paintings. It uses FFmpeg with libwebp when available and embeds PNGs otherwise. `npm run build` produces the standard web build. Both versions generate music and sound locally.
+Run `npm run build:offline` and open `dist/Feed-the-Fish-3D.html` for the 3D pond or `dist/Feed-the-Fish.html` for the classic game. The exporter embeds Phaser, the game, CSS and all paintings. It uses FFmpeg with libwebp when available and embeds PNGs otherwise. `npm run build` produces the standard web build. Both versions generate music and sound locally.
 
 The header shows `v<package version>+<Git commit count>`, so each new commit gets
 a new build number. **Debug** shows the full commit hash and whether the source
@@ -26,13 +58,13 @@ and mark Git information unavailable.
 
 Click or tap the water, press **Space**, or use **Throw pellets**. A little boy in a green coat on the dock throws food from their hand toward your chosen point. Birds see the pellets while airborne and may intercept them near the surface; fish only react after they land on the water. Floating food is available to birds for a short time, while fish can still eat it after it sinks.
 
-The dock character keeps their feet planted and a pellet pouch in the other hand. Three full-body motions use a quick underhand toss (60%), a raised overhand throw (30%), and a sideways spread throw (10%). Each moves through anticipation, windup, drive, open-hand release, follow-through, and recovery before returning to rest. Food releases from the actual drawn hand, at a different height for each motion. The quick toss has a short flick; the overhand throw sends pellets on a higher arc; the spread throw fans four pellets across a wider patch centered on your aim. Wind bends the airborne paths and shifts their landing points, keeping targets inside the pond. Rapid clicks reserve throws in a queue, so every animation plays. Each queued throw records its own left or right direction. The character turns when that throw starts and keeps looking that way afterward, including with an empty hand; a throw directly ahead retains the previous direction. The hand indicator and pellet origin mirror with the character.
+The dock character keeps their feet planted and a pellet pouch in the other hand. Three full-body motions use a quick underhand toss (60%), a raised overhand throw (30%), and a sideways spread throw (10%). Each moves through anticipation, windup, drive, open-hand release, follow-through, and recovery before returning to rest. Food releases from the actual drawn hand, at a different height for each motion. The quick toss has a short flick; the overhand throw sends pellets on a higher arc; the spread throw fans four pellets across a wider patch centered on your aim. Wind bends the airborne paths and shifts their landing points, keeping targets inside the pond. Rapid clicks reserve throws in a queue, so every animation plays. Each queued throw records its own left or right direction. In the classic game the character turns when that throw starts and keeps looking that way afterward, including with an empty hand; a throw directly ahead retains the previous direction. The hand indicator and pellet origin mirror with the character.
 
 Each throw has an independent 2% chance of containing one lucky pellet. A gold star and **LUCKY PELLET** label appear over the palm before a lucky throw, and the golden pellet glints as it travels. The first fish to nibble that pellet earns **+50 bonus points**, golden ripples, a small star celebration, and an optional soft chime. The bonus is awarded once per pellet, even when fish share it. Birds can eat lucky pellets but earn no bonus. The score includes ordinary feeding points and lucky bonuses; the food-share meter still measures food amounts.
 
-The hand icon beside **throws left** shows the next handful: four small pellets arranged in one of ten randomly shuffled layouts. Each accepted throw selects the next layout, with no repeats until the ten have been shown. Lucky handfuls alternate between two special layouts containing a golden pellet. Normal HUD refreshes, pauses, rejected throws, and refills keep the current picture. An empty hand appears when no throws remain. The icon is visible on desktop and phones.
+The hand icon beside **throws left** shows the next handful in one of ten shuffled layouts. Each accepted throw selects the next layout, with no repeats until the ten have been shown. Lucky handfuls alternate between two special layouts containing a golden pellet. Normal HUD refreshes, pauses, rejected throws, and refills keep the current picture. An empty hand appears when no throws remain. The icon is visible on desktop and phones.
 
-Click or tap the **red machine beside the dock** for another ten throws. The **Pellet machine** button provides the same interaction for keyboard users. Sound is optional. There is no player pause button or pause shortcut; the simulation suspends automatically while the optional field guide is open or the page is hidden, then resumes when returning. **Begin a new visit** clears the current food, spending, and score and returns to the pond; the best saved score remains.
+Click or tap the **red machine beside the dock** for another ten throws. The **Pellet machine** button provides the same interaction for keyboard users. Sound is optional. The classic game pauses automatically while the optional field guide is open or the page is hidden. It resumes when you return. **Begin a new visit** clears the current food, spending, and score and returns to the pond; the best saved score remains.
 
 **Debug**, beside the throw controls, reveals boost meters for fish and birds, keeps the turtle visible underwater, and opens live metrics below the pond. The panel shows hunger, boosts, airborne birds, queued/airborne/floating/underwater pellets, food eaten by animal kind, wind, and machine stock. Its scrollable table lists each animal's action, hunger, boost charge, last meal, total eaten, and base chase pace. Debug starts off, works independently of Assist mode, and remembers its setting in this browser. A new visit keeps debug enabled while resetting the visit's metrics. Switching it off hides the meters and panel and returns the turtle to its usual feeding peeks. Boost behavior continues during normal play.
 
@@ -59,13 +91,13 @@ Birds use distance from their position to the pellet's expected water landing po
 
 A remaining-food-time check prevents a flight that would finish after the pellet sinks. Each bird rolls once per handful, shared across its four pellets, so a declined flight cannot retry every frame. Separate behavior randomness preserves pellet scatter and lucky-throw rolls. Each trip includes takeoff, directional wingbeats, a shadow on the water, and a gliding landing with ripples. Birds finish landing before eating and keep their chosen landing point if food disappears. Flying birds pass above collision bodies; ordinary body separation resumes on landing. Species flight bands, pace, height, wingbeat rate, and `BIRD_FLIGHT_CHANCE` live in `src/simulation.ts`.
 
-Resident birds follow one continuous parabola. They travel steadily toward the landing point, reach their peak height halfway through and descend smoothly to the water. Wingbeat timing stays continuous when the faster takeoff strokes settle into cruise.
+In the classic game, resident birds follow one continuous parabola. They travel steadily toward the landing point, reach their peak height halfway through and descend smoothly to the water. Wingbeat timing stays continuous when the faster takeoff strokes settle into cruise.
 
 Every animal stores `lastAteAt` and `totalEaten` independently of its current eating animation, so other behavior can reuse feeding history. A meal counts as recent for **20 seconds after the latest bite**. Fish and paddling birds automatically use a full boost reserve while chasing food: **40% extra speed for up to two seconds**. Meters appear only in Debug mode, including while animals recharge. Gold means boosting, green means hungry, and muted blue means recently fed. Flight and the turtle keep their existing pace.
 
 Boosts recharge while waiting, roaming, chewing, or flying. The base recharge takes 30 seconds with a recently-fed modifier of 1; hungry animals use a modifier of 2 for a **15-second full recharge**. When the 20-second meal window expires, recharge immediately returns to the hungry rate (an empty reserve after one meal therefore fills in 25 seconds if the animal does not eat again). Interrupted bursts retain their remaining charge and must refill before restarting. Waiting at an airborne pellet's landing point conserves the reserve. These settings and reusable energy helpers live in `src/animal-energy.ts`; the pond clock freezes them on pause, and a new visit resets history and energy.
 
-The renderer projects the animals onto the pond each frame. Painted carp bodies turn continuously, with a delayed stroke through the tail stalk, a separately hinged fan and moving fins. Carp tails, turtle legs and the resident birds' paddling rhythm respond to distance travelled, slowing to a gentle rhythm at rest. Each animal's speed limits the extra strokes a collision can cause. A swimming bird has a painted head and breast that turn and pitch between registered views. When it takes off, the wing angle, projected span and altitude follow the flight clock.
+The classic renderer projects the animals onto the pond each frame. Painted carp bodies turn continuously, with a delayed stroke through the tail stalk, a separately hinged fan and moving fins. Carp tails, turtle legs and the resident birds' paddling rhythm respond to distance travelled, slowing to a gentle rhythm at rest. Each animal's speed limits the extra strokes a collision can cause. A swimming bird has a painted head and breast that turn and pitch between registered views. When it takes off, the wing angle, projected span and altitude follow the flight clock.
 
 Eating uses the same pose and meal clocks as swimming. Carp repeatedly open their round, puckered mouths and close them while working a bite; young carp nibble faster. Birds dip their bills, work the food, and lift their heads to swallow. The turtle slowly opens and closes its mouth above the reflections. Full bites take 2.6 seconds for golden carp, 1.5 for common carp, 0.65 for young carp, 2.2 for mallards, 0.9 for gulls, 1.8 for coots, and 5.4 for the turtle. Smaller scraps shorten that meal in proportion to the amount eaten, down to 55% of the full duration. Animals finish before seeking another pellet. Food and points are counted once when the bite is taken; repeated mouth movements do not consume more. The simulation's meal clock controls every pose, including the final swallow and return to rest, so suspending the pond freezes the animation and a new visit clears it. Reduced motion retains these feeding cues.
 
@@ -117,7 +149,7 @@ Animation follows actual distance covered, including approaches to the rail. Vis
 
 The simulation uses a fixed 1200 × 800 pond. The Canvas renderer selects a backing resolution in 25% steps up to 2400 × 1600 based on the visible area and device pixel ratio. The camera converts taps back to pond coordinates, including when a phone crops the sides. The painted garden and sprite atlases retain their original source resolutions.
 
-Phaser handles the camera, input, clipping and game loop. The custom renderer uses separate passes below, at and above the surface. Integration steps are capped at 1/60 second, and turn smoothing takes the shortest arc across the angle boundary. Boosts add stroke time only while active, keeping the tail beat continuous as speed changes. The surface samples the garden in narrow bands and mirrors each bird from its registered waterline. Landing splashes and feeding rings follow pond time. Reduced motion keeps the reflections still and suppresses spray and extra body sway.
+In 2D, Phaser handles the camera, input, clipping and game loop. The custom renderer uses separate passes below, at and above the surface. Integration steps are capped at 1/60 second, and turn smoothing takes the shortest arc across the angle boundary. Boosts add stroke time only while active, keeping the tail beat continuous as speed changes. The surface samples the garden in narrow bands and mirrors each bird from its registered waterline. Landing splashes and feeding rings follow pond time. Reduced motion keeps the reflections still and suppresses spray and extra body sway.
 
 ### Turning the painted birds
 
