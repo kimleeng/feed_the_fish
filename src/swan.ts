@@ -39,10 +39,15 @@ export class SwanVisit {
 
   constructor(random: () => number) { this.random = random; }
 
-  noticeTurtleMeal(elapsed: number): void {
+  invite(elapsed: number): void {
     if (this.phase !== 'away') return;
     this.phase = 'waiting';
-    this.arrivesAt = elapsed + 10 + this.random() * 5;
+    this.arrivesAt = elapsed;
+  }
+
+  noticeTurtleMeal(elapsed: number): void {
+    if (this.phase !== 'away') return;
+    this.invite(elapsed + 10 + this.random() * 5);
   }
 
   beginArrival(elapsed: number, pond: PondBounds): { origin: Point; destination: Point } | null {

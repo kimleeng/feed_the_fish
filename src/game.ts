@@ -29,7 +29,12 @@ export interface PondState {
 }
 
 export class PondScene extends Phaser.Scene {
-  readonly walkReview = ['walkReview', 'walkCompare'].some(key => new URLSearchParams(window.location.search).get(key) === '1');
+  private params = new URLSearchParams(location.search);
+  readonly walkReview = ['walkReview', 'walkCompare'].some(key => this.params.get(key) === '1');
+  readonly spatial = (this.params.get('pond') ?? document.body.dataset.pond) === '3d';
+  private opening = this.spatial && !this.walkReview && this.params.get('visit') !== 'quiet';
+  timeScale = 1;
+  private singleFrame = false;
   world = new PondSimulation();
   debugMode = false;
   renderer2d!: GardenRenderer;
@@ -69,13 +74,18 @@ export class PondScene extends Phaser.Scene {
     setKeeperArt(art('people4'));
     setPeopleArt(art('heads-adult'), art('heads-kid'),
       [art('visitors-adult-0'), art('visitors-adult-1'), art('visitors-kid-0'), art('visitors-kid-1')]);
-    this.add.image(600, 400, 'summer-pond').setDisplaySize(1200, 800);
     this.effects = this.add.group();
     const bounds = this.add.graphics().setVisible(false);
     bounds.fillStyle(0xffffff).fillEllipse(POND.x, POND.y, POND.rx * 2, POND.ry * 2, 128);
     const mask = bounds.createGeometryMask();
     this.rings = this.add.graphics().setName('impact-rings').setDepth(22).setMask(mask);
     this.renderer2d = new GardenRenderer(this, mask);
+    if (this.renderer2d.volume && this.opening) {
+      this.world = new PondSimulation(359);
+      this.world.crowd.openPromenade();
+      this.world.swan.invite(.35);
+      this.renderer2d.advance(0);
+    }
     this.createPelletMachine();
     this.cursor = this.add.circle(600, 390, 16).setStrokeStyle(1, 0xfff7d4, 0.6).setDepth(80).setVisible(false);
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
@@ -131,6 +141,10 @@ export class PondScene extends Phaser.Scene {
     this.publishHud();
   }
 
+  nextFrame(): void {
+    if (this.world.paused && !this.world.machine.busy) this.singleFrame = true;
+  }
+
   setDebugMode(enabled: boolean): void {
     this.debugMode = enabled;
     if (!this.ready) return;
@@ -143,6 +157,8 @@ export class PondScene extends Phaser.Scene {
     this.ripples.length = 0; this.rings.clear();
     this.tweens.killAll(); this.effects.clear(true, true);
     this.world = new PondSimulation();
+    this.singleFrame = false;
+    if (this.renderer2d.volume && this.opening) this.world.swan.invite(.35);
     if (this.walkReview) this.world.crowd.startWalkReview();
     this.renderer2d.advance(0);
     this.lastServings = 0;
@@ -226,12 +242,16 @@ export class PondScene extends Phaser.Scene {
     if (!this.ready) return;
     // Bound the integration interval even on a missed frame. All rigs and
     // visual effects use the same unpaused simulation time.
-    const seconds = Phaser.Math.Clamp(delta / 1000, 0, .1);
+    const stepping = this.singleFrame && this.world.paused;
+    this.singleFrame = false;
+    if (stepping) this.world.paused = false;
+    const seconds = stepping ? 1/60 : Phaser.Math.Clamp(delta / 1000, 0, .1) * this.timeScale;
     const steps = Math.max(1, Math.ceil(seconds * 60));
     const before = this.world.elapsed;
     for (let i = 0; i < steps; i++) this.world.step(seconds / steps);
+    if (stepping) this.world.paused = true;
     this.renderer2d.advance(this.world.elapsed - before);
-    this.tweens.timeScale = this.world.paused ? 0 : 1;
+    this.tweens.timeScale = this.world.paused ? 0 : this.timeScale;
     const action = this.world.currentThrow;
     if (action && action.id !== this.lastRelease && this.world.elapsed - action.startedAt >= THROW_MOTIONS[action.animation].releaseDelay) {
       this.lastRelease = action.id;
@@ -285,7 +305,7 @@ export class PondScene extends Phaser.Scene {
 export function createPond(): PondScene {
   const scene = new PondScene();
   new Phaser.Game({
-    type: Phaser.CANVAS, width: 1200, height: 800, parent: 'pond', scene: [scene],
+    type: Phaser.CANVAS, width: 1200, height: 800, parent: 'pond', scene: [scene], transparent: scene.spatial,
     roundPixels: false, antialias: true, banner: false, audio: { noAudio: true },
     scale: { mode: Phaser.Scale.ENVELOP, autoCenter: Phaser.Scale.CENTER_BOTH },
     backgroundColor: '#316e65',

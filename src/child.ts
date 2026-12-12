@@ -41,7 +41,7 @@ function smooth(t: number): number {
 
 // Palm position (positive x on throwing side), coat lean, shoulder rise,
 // and wrist pitch. Time is relative to release on the way up, then recovery.
-type Key = [time: number, x: number, y: number, lean: number, rise: number, pitch: number];
+export type Key = [time: number, x: number, y: number, lean: number, rise: number, pitch: number];
 const ready: Key = [0, 40, -85, 0, 0, 0];
 const windup: Record<ThrowAnimation, Key[]> = {
   toss: [ready, [.49, 37, -58, -2, -4, .45]],
@@ -65,7 +65,7 @@ const paths = { toss: keysFor('toss'), overhand: keysFor('overhand'), spread: ke
 
 // A nonuniform cubic Hermite spline keeps the hand, fingers and shoulders
 // moving through release. The anchors use the flight simulator's exact pins.
-function poseAt(keys: Key[], t: number): number[] {
+export function poseAt(keys: Key[], t: number): number[] {
   let index = 0;
   while (index < keys.length - 2 && keys[index + 1][0] < t) index++;
   const left = keys[index], right = keys[index + 1];

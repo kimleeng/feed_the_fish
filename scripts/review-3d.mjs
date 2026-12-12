@@ -1,0 +1,84 @@
+import { chromium } from 'playwright';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { resolve, join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+
+// Capture the shipped offline game on a deterministic clock. On machines
+// without GPU acceleration, encoding may run slower than the game clock.
+const output = resolve(process.argv[2] ?? 'test-results/painted-pond');
+const movie = process.argv.includes('--movie');
+const folder = join(output, 'frames');
+const path = 'http://127.0.0.1:7087/Feed-the-Fish-3D.html';
+const html = await readFile(resolve('dist/Feed-the-Fish-3D.html'));
+await mkdir(folder,{recursive:true});
+const browser = await chromium.launch({
+  executablePath:process.env.CHROMIUM_EXECUTABLE_PATH || '/usr/bin/chromium',
+  args:['--enable-unsafe-swiftshader','--use-angle=swiftshader'],
+});
+const errors = [];
+try {
+  const page = await browser.newPage({viewport:{width:1440,height:1000},deviceScaleFactor:movie ? 1 : 2});
+  page.on('pageerror', e=>errors.push(e.message));
+  page.on('console', e=>{ if(e.type()==='error') errors.push(e.text()); });
+  await page.addInitScript(()=>document.addEventListener('pond:ready',e=>{
+    window.scene = e.detail;
+    window.scene.game.loop.stop();
+  }));
+  // Serve just the portable file in memory. Any dependent script, style
+  // or image request is a broken offline export and must fail the check.
+  await page.route('**/*',route=>{
+    if(route.request().url()===path) return route.fulfill({contentType:'text/html',body:html});
+    errors.push('Unexpected request '+route.request().url());
+    return route.abort();
+  });
+  await page.goto(path);
+  await page.waitForFunction(()=>window.scene?.ready);
+  await page.evaluate(()=>{
+    if (!window.scene.renderer2d.volume) throw new Error('Chromium needs WebGL 2 for the 3D review.');
+    const canvas = document.createElement('canvas');
+    canvas.width = scene.game.canvas.width;
+    canvas.height = scene.game.canvas.height;
+    window.frame = canvas.getContext('2d');
+    window.scene.buyPellets();
+  });
+  const frames = new Map([[73,'flight'],[179,'landing'],[234,'release'],[271,'wings'],[415,'feeding'],[653,'departure']]);
+  let last = 0;
+  for(let i=1;i<=754;i++) {
+    if (!movie && !frames.has(i) && i!==754) continue;
+    const jpeg = await page.evaluate(({start,end,render})=>{
+      const sc = window.scene;
+      for(let f=start;f<=end;f++) {
+        const a = sc.world.animals.find(b=>b.profile.id==='swan');
+        if(f===219) sc.scatter({x:650,y:421});
+        if((f===326||f===431) && a) sc.scatter({x:a.x-24,y:a.y});
+        if(render || f===end) sc.game.step(f*1000/60,1000/60);
+        else sc.update(f*1000/60,1000/60);
+      }
+      frame.drawImage(sc.renderer2d.volume.canvas,0,0);
+      frame.drawImage(sc.game.canvas,0,0);
+      return frame.canvas.toDataURL('image/jpeg',.965).split(',')[1];
+    },{start:last+1,end:i,render:movie});
+    last=i;
+    const bytes=Buffer.from(jpeg,'base64');
+    if(movie) await writeFile(join(folder,String(i).padStart(4,'0')+'.jpg'),bytes);
+    if(frames.has(i)) await writeFile(join(output,frames.get(i)+'.jpg'),bytes);
+    if(i%60===0) console.log('Rendered '+(i/60)+' seconds');
+  }
+  console.log(await page.evaluate(()=>({
+    swan:scene.world.swan.phase, score:scene.world.score,
+    throws:scene.world.handfuls, fishFood:scene.world.fishFood, birdFood:scene.world.birdFood,
+  })));
+} finally {
+  await browser.close();
+}
+if (errors.length) throw new Error(errors.join('\n'));
+if(movie) {
+  function encode(name,input) {
+    const job=spawnSync('ffmpeg',['-hide_banner','-loglevel','error','-y',...input,
+      '-c:v','libx264','-preset','fast','-crf','17','-pix_fmt','yuv420p','-movflags','+faststart',join(output,name+'.mp4')],{stdio:'inherit'});
+    if (job.status!==0) throw new Error('FFmpeg failed to encode '+name);
+  }
+  encode('pond',['-framerate','60','-i',join(folder,'%04d.jpg')]);
+  encode('slow-motion',['-framerate','24','-start_number','59','-i',join(folder,'%04d.jpg'),
+    '-frames:v','112','-vf','crop=720:480:480:96,scale=1200:800:flags=lanczos']);
+}

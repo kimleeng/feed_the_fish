@@ -59,7 +59,7 @@ function leg(c: Brush, cloth: Outfit, walk: VisitorStep, child: boolean, side: n
   c.restore();
 }
 
-function gesture(p: Observer, reduced: boolean) {
+export function gesture(p: Observer, reduced: boolean) {
   const action = reduced || p.state !== 'watching' ? null : p.idle;
   const t = action ? action.elapsed / action.duration : 0;
   const weight = sin(t * PI) ** 2;

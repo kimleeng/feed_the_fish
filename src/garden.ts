@@ -15,6 +15,7 @@ import { DOCK_POSITION } from './thrower-art.ts';
 import { THROW_MOTIONS } from './throws.ts';
 import { Glints, Mirror, paintSurface, Wake } from './reflections.ts';
 import { Motion } from './motion.ts';
+import { spatialGarden, type Garden3D } from './pond3d/scene.ts';
 
 type Brush = CanvasRenderingContext2D;
 type Paint = (ctx: Brush) => void;
@@ -60,7 +61,8 @@ export class GardenRenderer extends Motion {
   private fish: Animal[] = [];
   private birds: Animal[] = [];
   private swimmers = new WeakMap<Animal, Swimmer>();
-  private glints: Glints;
+  private glints?: Glints;
+  readonly volume?: Garden3D | null;
   private still = false;
 
   constructor(private pond: PondScene, mask: Phaser.Display.Masks.GeometryMask) {
@@ -71,7 +73,25 @@ export class GardenRenderer extends Motion {
       pond.add.existing(pass);
       return pass;
     };
-    const garden = pond.textures.get('summer-pond').getSourceImage() as HTMLImageElement;
+    const art = (name: string) => pond.textures.get(name).getSourceImage() as HTMLImageElement;
+    if (pond.spatial) this.volume = spatialGarden(art,pond.game.canvas);
+    if (this.volume) {
+      pond.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.volume?.dispose());
+      layer('garden-3d', 10, c => {
+        this.hand = this.volume!.paint(c.canvas,this.world,this.still,pond.debugMode,this);
+      });
+      layer('garden-details', 40, c => {
+        this.pouring(c);
+        place(c,DOCK_POSITION);
+        this.drawHandful(c,{ x: this.hand.x - DOCK_POSITION.x, y: this.hand.y - DOCK_POSITION.y });
+        c.restore();
+      });
+      layer('animal-boost-meters', 47, c => this.meters(c));
+      this.advance(0);
+      return;
+    }
+    const garden = art('summer-pond');
+    pond.add.image(600, 400, 'summer-pond').setDisplaySize(1200, 800);
     layer('fish-layer', 10, c => this.submerged(c, false), true);
     layer('water-surface', 20, c => paintSurface(c, garden, this.world.wind.current, this.still), true).setAlpha(.22);
     this.glints = new Glints(pond, pond.world.wind.seed).setName('water-shimmer').setDepth(20.1).setMask(mask);
@@ -89,12 +109,17 @@ export class GardenRenderer extends Motion {
   advance(seconds: number): void {
     if (this.world !== this.pond.world) {
       this.world = this.pond.world;
-      this.glints.reset(this.world.wind.seed);
+      this.world.spatial = !!this.volume;
+      this.glints?.reset(this.world.wind.seed);
     }
     const world = this.world;
     this.still = this.pond.reducedMotion.matches;
     this.updatePoses(world, seconds);
-    this.glints.advance(seconds, world.wind.current, this.still);
+    if (this.volume) {
+      this.volume.advance(world,seconds);
+      return;
+    }
+    this.glints!.advance(seconds, world.wind.current, this.still);
     this.fish.length = this.birds.length = 0;
     for (const a of world.animals) {
       if (a.profile.kind !== 'bird') {
@@ -204,6 +229,11 @@ export class GardenRenderer extends Motion {
       }
       c.restore();
     }
+    this.pouring(c);
+  }
+
+  private pouring(c: Brush) {
+    const staff = this.world.employee;
     if (staff.pouring) {
       const x = staff.x + EMPLOYEE_POUR_OFFSET.x * EMPLOYEE_HEIGHT;
       const y = staff.y + EMPLOYEE_POUR_OFFSET.y * EMPLOYEE_HEIGHT;
@@ -222,7 +252,7 @@ export class GardenRenderer extends Motion {
     const action = w.currentThrow;
     const holding = action ? w.elapsed - action.startedAt < THROW_MOTIONS[action.animation].releaseDelay
       : w.handfuls > 0 && !w.machine.busy;
-    if (holding && Math.abs(palm.x) > 21) {
+    if (!this.volume && holding && Math.abs(palm.x) > 21) {
       for (let i = 0; i < 5; i++) {
         c.fillStyle = i % 2 ? '#b76522' : '#f1aa4b';
         c.beginPath();
@@ -231,13 +261,14 @@ export class GardenRenderer extends Motion {
       }
     }
     if (!(action ? action.lucky : holding && w.nextThrow?.lucky)) return;
+    const offset = this.volume ? 67 : 0;
     c.font = 'bold 11px Georgia, serif';
     c.textAlign = 'center';
     c.fillStyle = '#144638';
-    c.beginPath(); c.roundRect(-54, -194, 108, 21, 8); c.fill();
+    c.beginPath(); c.roundRect(-54, -194 + offset, 108, 21, 8); c.fill();
     c.fillStyle = '#ffe597';
-    c.fillText(holding ? 'LUCKY PELLET' : 'LUCKY THROW', 0, -180);
-    if (holding && Math.abs(palm.x) > 21) {
+    c.fillText(holding ? 'LUCKY PELLET' : 'LUCKY THROW', 0, -180 + offset);
+    if (holding && (this.volume || Math.abs(palm.x) > 21)) {
       c.font = 'bold 17px Georgia, serif';
       c.shadowColor = '#e29b1f'; c.shadowBlur = 6;
       c.fillText('★', palm.x, palm.y + 2);

@@ -225,6 +225,9 @@ const kids: Portrait[] = [
 ];
 
 const quarter = Math.PI / 4;
+export function portraitViews(child: boolean, look: number) {
+  return (child ? kids : adults)[look];
+}
 const crownPadding = 2; // The first row of each crop includes two clear pixels.
 
 function portraits(sheet: HTMLImageElement, designs: Portrait[]) {

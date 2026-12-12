@@ -4,7 +4,7 @@ type Costume = [Box, Box, Box, Box];
 
 // Profile and back of the garment, sleeve with hand, leg with shoe.
 // Each row has a single silhouette and lighting across all the poses.
-const costumes: Costume[] = [
+export const costumes: Costume[] = [
   [[80,24,185,351],[369,26,242,350],[738,23,120,367],[1031,22,156,363]],
   [[55,407,217,388],[365,412,248,383],[737,417,118,379],[1037,424,144,372]],
   [[61,818,227,412],[361,817,266,413],[731,828,129,397],[1033,835,153,388]],
@@ -22,7 +22,7 @@ const costumes: Costume[] = [
 type Pin = [number, number]; // x and y as percentages within a crop
 type Pins = [number, number, number, number, number, number, number, number, number];
 // Shoulder, elbow, fingers, hip, knee, ankle, shoe top, collar and shoulder socket.
-const pins: Pins[] = [
+export const pins: Pins[] = [
   [42, 40, 70, 30, 29, 28, 82, 50, 42],
   [47, 46, 68, 33, 22, 31, 78, 53, 47],
   [45, 43, 68, 32, 23, 28, 79, 49, 43],

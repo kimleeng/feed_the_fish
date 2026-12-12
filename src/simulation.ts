@@ -8,6 +8,7 @@ import { WindSimulation } from './wind.ts';
 import { eatingDuration, type Meal } from './eating.ts';
 import { createAnimalEnergy, recordFeeding, stepAnimalBoost, type AnimalEnergy } from './animal-energy.ts';
 import { SWAN, SWAN_RAMP_SECONDS, swanCruiseTime, SwanVisit, type SwanPassage } from './swan.ts';
+import { launch, project, release, smooth, steer } from './pond3d/movement.ts';
 
 export type AnimalKind = 'fish' | 'bird' | 'turtle';
 export type MovementPattern = 'glide' | 'meander' | 'shoal' | 'paddle' | 'sweep' | 'drift' | 'amble';
@@ -48,8 +49,10 @@ export interface Point { x: number; y: number }
 export interface BirdFlight {
   origin: Point; destination: Point; elapsed: number; duration: number;
   passage?: SwanPassage;
+  runUp?: ReturnType<typeof launch>;
 }
 export interface Animal extends Point, AnimalEnergy {
+  yawSpeed?: number; forwardSpeed?: number;
   id: number; profile: AnimalProfile; destination: Point; heading: number;
   chewLeft: number; state: 'roaming' | 'approaching' | 'chewing' | 'taking-off' | 'flying' | 'landing' | 'idle'; moving: boolean;
   meal: Meal | null;
@@ -101,6 +104,7 @@ export function flightPosition(food: Food, time = food.flightTime): Point & { he
 }
 
 export class PondSimulation {
+  spatial = false;
   readonly wind: WindSimulation;
   readonly swan: SwanVisit;
   crowd: ObserverCrowd;
@@ -198,7 +202,7 @@ export class PondSimulation {
     const idle = animal.idle!;
     idle.elapsed = Math.min(idle.duration, idle.elapsed + dt);
     const pose = idlePose(idle, animal.habitSide, animal.habitIntensity);
-    if (usesBirdStrip(idle.habit)) {
+    if (!this.spatial && usesBirdStrip(idle.habit)) {
       const facing = Math.cos(idle.heading) < 0 ? Math.PI : 0;
       const settle = Math.min(1, idle.elapsed / (idle.duration * 0.16));
       animal.heading = idle.heading + angleDelta(idle.heading, facing) * settle * settle * (3 - 2 * settle);
@@ -222,7 +226,8 @@ export class PondSimulation {
     const motion = THROW_MOTIONS[plan.animation];
     const queued = this.throwQueue.at(-1);
     const facing: ThrowFacing = point.x === DOCK_POSITION.x ? queued?.facing ?? this.throwFacing : point.x < DOCK_POSITION.x ? -1 : 1;
-    const origin = releaseOrigin(plan.animation, facing);
+    const origin = this.spatial ? release(plan.animation, facing) : releaseOrigin(plan.animation, facing);
+    const height = this.spatial ? DOCK_POSITION.y - origin.y : releaseHeight(plan.animation);
     const startedAt = queued ? Math.max(this.elapsed, queued.startedAt + THROW_MOTIONS[queued.animation].duration) : this.elapsed;
     const action = { ...plan, id: this.nextThrowId++, startedAt, facing };
     this.throwQueue.push(action);
@@ -241,10 +246,10 @@ export class PondSimulation {
         : { x: point.x + sideJitter * 36, y: point.y + forwardJitter * 24 };
       const target = inPond(offset) ? offset : { ...point };
       this.food.push({
-        ...origin, origin: { ...origin }, launchHeight: releaseHeight(plan.animation),
+        ...origin, origin: { ...origin }, launchHeight: height,
         id: this.nextFood++, throwId: action.id, amount: 1, age: 0, phase: 'air', target,
         flightTime: 0, flightDuration: (0.65 + distance(origin, target) / 700) * motion.flightScale,
-        height: releaseHeight(plan.animation), releaseAt: startedAt + motion.releaseDelay, arcScale: motion.arcScale,
+        height, releaseAt: startedAt + motion.releaseDelay, arcScale: motion.arcScale,
         lucky: plan.lucky && i === 0, bonusClaimed: false,
       });
     }
@@ -382,27 +387,41 @@ export class PondSimulation {
   private startFlight(animal: Animal, destination: Point, passage?: SwanPassage): void {
     const profile = animal.profile.flight!;
     const overhead = passage ? SWAN_RAMP_SECONDS[passage] / 2 : BIRD_TAKEOFF_SECONDS + BIRD_LANDING_SECONDS;
+    const runUp = this.spatial && passage !== 'arrival' ? launch(animal, destination) : undefined;
     animal.flight = {
       origin: { x: animal.x, y: animal.y }, destination: { ...destination }, elapsed: 0, passage,
-      duration: distance(animal, destination) / profile.speed + overhead,
+      runUp, duration: distance(animal, destination) / profile.speed + overhead + (runUp?.delay ?? 0),
     };
-    animal.heading = Math.atan2(destination.y - animal.y, destination.x - animal.x);
+    if (!runUp) animal.heading = Math.atan2(destination.y - animal.y, destination.x - animal.x);
+    animal.yawSpeed = animal.forwardSpeed = 0;
     animal.state = passage === 'arrival' ? 'flying' : 'taking-off';
-    if (passage !== 'arrival') this.birdSplashes.push({ x: animal.x, y: animal.y, animal: animal.id, phase: 'takeoff' });
+    if (passage !== 'arrival' && !runUp) this.birdSplashes.push({ x: animal.x, y: animal.y, animal: animal.id, phase: 'takeoff' });
   }
 
   private updateFlight(animal: Animal, dt: number): void {
     const flight = animal.flight!;
+    const previous = flight.elapsed;
     flight.elapsed = Math.min(flight.duration, flight.elapsed + dt);
-    const t = flight.elapsed / flight.duration;
+    const runUp = flight.runUp;
+    const delay = runUp?.delay ?? 0;
+    const elapsed = flight.elapsed - delay;
+    const duration = flight.duration - delay;
+    if (runUp) {
+      animal.heading = project(runUp.from + runUp.arc * smooth(flight.elapsed / Math.max(.00001, delay)));
+      if (elapsed < 0) return;
+      if (previous === 0 || previous < delay) {
+        this.birdSplashes.push({ x: animal.x, y: animal.y, animal: animal.id, phase: 'takeoff' });
+      }
+    }
+    const t = elapsed / duration;
     const height = animal.profile.flight!.height;
     let travel = t;
     animal.moving = true;
     if (flight.passage) {
       const arriving = flight.passage === 'arrival';
       const ramp = SWAN_RAMP_SECONDS[flight.passage];
-      const fromWater = arriving ? flight.duration - flight.elapsed : flight.elapsed;
-      const fraction = swanCruiseTime(fromWater, ramp) / (flight.duration - ramp / 2);
+      const fromWater = arriving ? duration - elapsed : elapsed;
+      const fraction = swanCruiseTime(fromWater, ramp) / (duration - ramp / 2);
       travel = arriving ? 1 - fraction : fraction;
       const climb = arriving ? 1 - t : Math.min(1, t / .55);
       animal.altitude = height * climb * climb * (3 - 2 * climb);
@@ -410,7 +429,16 @@ export class PondSimulation {
     } else {
       // The resident birds' short hops are steady, parabolic flights.
       animal.altitude = 4 * t * (1 - t) * height;
-      animal.state = flight.elapsed < BIRD_TAKEOFF_SECONDS ? 'taking-off'
+      if (runUp) {
+        // Ease the ground speed at liftoff and touchdown, leaving a cruise
+        // in between. Both ends are tangent to the water.
+        const ramp = .23;
+        const u = Math.min(t, 1 - t);
+        const d = swanCruiseTime(u, ramp) / (1 - ramp);
+        travel = t < .5 ? d : 1 - d;
+        animal.altitude = height * Math.sin(Math.PI * t) ** 1.45;
+      }
+      animal.state = elapsed < BIRD_TAKEOFF_SECONDS ? 'taking-off'
         : flight.elapsed < flight.duration - BIRD_LANDING_SECONDS ? 'flying' : 'landing';
     }
     animal.x = flight.origin.x + (flight.destination.x - flight.origin.x) * travel;
@@ -527,7 +555,8 @@ export class PondSimulation {
         let fly = false;
         if (flight && d >= flight.minDistance) {
           const available = food.phase === 'air' ? food.flightDuration - food.flightTime + FLOAT_SECONDS : FLOAT_SECONDS - food.age;
-          const duration = BIRD_TAKEOFF_SECONDS + d / flight.speed + BIRD_LANDING_SECONDS;
+          const delay = this.spatial ? launch(animal, food.phase === 'air' ? food.target : food).delay : 0;
+          const duration = BIRD_TAKEOFF_SECONDS + d / flight.speed + BIRD_LANDING_SECONDS + delay;
           if (duration + dt >= available) continue;
           if (d >= nearest) continue;
           // One roll per bird per handful: neither frames nor sibling pellets
@@ -558,6 +587,7 @@ export class PondSimulation {
           target.amount = Math.max(0, target.amount - amount);
           animal.chewLeft = eatingDuration(profile, amount);
           animal.meal = { duration: animal.chewLeft, amount };
+          if (this.spatial) animal.forwardSpeed = animal.yawSpeed = 0;
           animal.state = 'chewing';
           stepAnimalBoost(animal, this.elapsed, dt, false);
           recordFeeding(animal, amount, this.elapsed);
@@ -586,15 +616,19 @@ export class PondSimulation {
         destination = motion.destination; pace = motion.pace; bend = motion.bend;
       }
       const desired = this.swimmingHeading(animal, destination, bend);
-      const turn = profile.turnRate * (target ? 1.8 : 1) * dt;
-      animal.heading += Math.max(-turn, Math.min(turn, angleDelta(animal.heading, desired)));
+      const rate = profile.turnRate * (target ? 1.8 : 1);
+      if (!this.spatial) animal.heading += Math.max(-rate * dt, Math.min(rate * dt, angleDelta(animal.heading, desired)));
       const gap = distance(animal, destination);
       const boost = stepAnimalBoost(animal, this.elapsed, dt,
         !!target && profile.kind !== 'turtle' && gap >= Math.max(9, profile.size * 0.2));
-      const travel = Math.min(gap, profile.speed * pace * boost * dt);
+      const speed = profile.speed * pace * boost;
+      const travel = Math.min(gap, (this.spatial ? steer(animal, desired, speed, rate, dt) : speed) * dt);
       const next = { x: animal.x + Math.cos(animal.heading) * travel, y: animal.y + Math.sin(animal.heading) * travel };
       if (inPond(next)) { animal.x = next.x; animal.y = next.y; animal.moving = travel > 0.001; }
-      else { animal.heading = Math.atan2(POND.y - animal.y, POND.x - animal.x); animal.destination = this.randomPoint(0, 0.7); }
+      else {
+        if (!this.spatial) animal.heading = Math.atan2(POND.y - animal.y, POND.x - animal.x);
+        animal.destination = this.randomPoint(0, 0.7);
+      }
     }
     const departed = this.animals.find(a => a.flight?.passage === 'departure' && a.flight.elapsed >= a.flight.duration);
     if (departed) {

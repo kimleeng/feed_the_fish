@@ -37,7 +37,14 @@ export function setDispenserArt(image: HTMLImageElement): void {
     const canvas = document.querySelector<HTMLCanvasElement>(selector)!;
     canvas.width = part[2];
     canvas.height = part[3];
-    paint(canvas.getContext('2d')!, part, 0, 0, canvas.width, canvas.height);
+    const c = canvas.getContext('2d')!;
+    if (part === parts.pellets) {
+      c.save();
+      c.translate(canvas.width/2, canvas.height/2);
+      c.scale(8.7,8.7);
+      handful(c, selector === '.machine-pile' ? 3 : 7);
+      c.restore();
+    } else paint(c, part, 0, 0, canvas.width, canvas.height);
   }
 }
 
@@ -103,6 +110,33 @@ export function paintMachineCloseup(c: Brush, level: number): void {
   c.restore();
 }
 
+// A loose heap of individual grains, with the highest grains occluding
+// the ones behind them. Keep one stable arrangement throughout each throw.
+function handful(c: Brush, seed: number) {
+  const grains = [[-13,-5],[-5,-8],[4,-7],[13,-4],[-18,2],[-9,2],[0,2],[9,1],
+    [16,5],[-8,8],[1,9],[-6,-2],[3,-2],[7,5],[-2,5]];
+  const palettes = [['#ffe2a0','#ec9b39','#8e4017'],['#ffda88','#cd6b22','#753413'],
+    ['#fff0b0','#ffbe55','#ab5218']];
+  for (let i=0;i<grains.length;i++) {
+    const phase = i*4.68 + seed*3.49;
+    const x = grains[i][0]+2.33*Math.sin(phase*1.53);
+    const y = grains[i][1]+2.05*Math.cos(phase);
+    const radius = 4.12+.6*Math.sin(phase*.75);
+    const palette = palettes[(i+seed)%3];
+    c.save();
+    c.translate(x,y);
+    c.fillStyle = '#57211166';
+    c.beginPath(); c.ellipse(.5,1.3,radius*1.18,radius*.98,phase,0,Math.PI*2); c.fill();
+    const light = c.createRadialGradient(-1.3,-1.7,.1,0,0,radius);
+    light.addColorStop(0,palette[0]); light.addColorStop(.58,palette[1]); light.addColorStop(1,palette[2]);
+    c.fillStyle = light;
+    c.beginPath(); c.ellipse(0,0,radius*1.08,radius*.9,phase,0,Math.PI*2); c.fill();
+    c.fillStyle = '#fff3bbbc';
+    c.beginPath(); c.ellipse(-1.1,-1.6,1.3,.52,-.6,0,Math.PI*2); c.fill();
+    c.restore();
+  }
+}
+
 export function paintHand(c: Brush, frame: number, collecting = false): void {
   c.save();
   const scale = c.canvas.width / 100;
@@ -112,8 +146,7 @@ export function paintHand(c: Brush, frame: number, collecting = false): void {
   paint(c, parts.hand, -43, -50, 98, 156);
   if (frame !== EMPTY_HAND_ICON) {
     c.rotate(Math.sin(frame * 2) * .24);
-    const width = 39 + frame % 4 * 3;
-    paint(c, parts.pellets, -width / 2, -13 + frame % 3, width, width * .62);
+    handful(c,frame);
     if (frame >= 10) paint(c, parts.star, -17, -19, 34, 32);
   }
   c.restore();

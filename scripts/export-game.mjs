@@ -34,3 +34,8 @@ if (html.includes('/assets/') || !html.includes('data:image/') || !html.includes
 const output = join(dist, 'Feed-the-Fish.html');
 writeFileSync(output, html);
 console.log('Offline game written to', output);
+const volume = join(dist, 'Feed-the-Fish-3D.html');
+const marker = '<body data-assist="off">';
+if (!html.includes(marker)) throw new Error('Missing game entry point.');
+writeFileSync(volume,html.replace(marker,'<body data-pond="3d" data-assist="off">'));
+console.log('3D game written to',volume);

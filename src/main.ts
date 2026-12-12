@@ -134,6 +134,25 @@ element('insert-coin').addEventListener('click', () => { pond.buyPellets(); });
 machine.addEventListener('cancel', event => { if (pond.world.machine.busy) event.preventDefault(); });
 document.addEventListener('pond:ready', event => {
   const scene = (event as CustomEvent<PondScene>).detail;
+  const mode = element<HTMLAnchorElement>('pond-mode');
+  if (scene.renderer2d.volume) {
+    mode.href = '?pond=classic';
+    mode.textContent = 'Play in 2D';
+    const controls = document.createElement('div');
+    const template = element<HTMLTemplateElement>('time-controls');
+    controls.id = template.id;
+    controls.append(template.content);
+    template.replaceWith(controls);
+    element('pause-button').addEventListener('click', () => scene.togglePause());
+    element('step-button').addEventListener('click', () => scene.nextFrame());
+    element('slow-button').addEventListener('click', () => {
+      scene.timeScale = scene.timeScale === 1 ? .25 : 1;
+      element('slow-button').setAttribute('aria-pressed',String(scene.timeScale !== 1));
+    });
+  } else if (scene.spatial) {
+    mode.hidden = true;
+    element('mode-note').hidden = false;
+  }
   paintMachineCloseup(element<HTMLCanvasElement>('machine-empty').getContext('2d')!, 0);
   paintHand(element<HTMLCanvasElement>('collection-palm').getContext('2d')!, EMPTY_HAND_ICON, true);
   scene.setDebugMode(debugMode);
@@ -174,6 +193,11 @@ element('restart-button').addEventListener('click', () => pond.restart());
 document.addEventListener('keydown', event => {
   if (guide.open || machine.open || (event.target instanceof HTMLElement && event.target.closest('input,textarea,#debug-panel'))) return;
   const control = event.target instanceof HTMLElement && event.target.closest('button,a');
+  if (pond?.renderer2d?.volume && !event.altKey && !event.ctrlKey && !event.metaKey) {
+    if (event.code === 'KeyP' && !event.repeat) pond.togglePause();
+    if (event.code === 'KeyS' && !event.repeat) element('slow-button').click();
+    if (event.code === 'Period') pond.nextFrame();
+  }
   if (event.code === 'Space' && !control) { event.preventDefault(); pond.scatter(); }
 });
 document.addEventListener('visibilitychange', () => {
@@ -264,6 +288,12 @@ document.addEventListener('pond:state', event => {
   element('share-fill').style.width = hasMeals ? state.share * 100 + '%' : '0%';
   element<HTMLButtonElement>('scatter-button').disabled = state.paused || state.machinePhase !== 'ready' || state.handfuls === 0;
   const busy = state.machinePhase !== 'ready';
+  if (document.getElementById('pause-button')) {
+    const pause = element('pause-button');
+    const label = state.paused ? 'Resume' : 'Pause';
+    if (pause.textContent !== label) pause.textContent = label;
+    element<HTMLButtonElement>('step-button').disabled = !state.paused || busy;
+  }
   element<HTMLButtonElement>('insert-coin').disabled = busy || state.machineRestocking || state.machineStock === 0;
   for (const id of ['close-machine', 'machine-watch']) element<HTMLButtonElement>(id).disabled = busy;
   updateMachineFill(state.machineFill);

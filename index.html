@@ -38,6 +38,15 @@
             <div class="pond-instruction" data-assist-only><span class="instruction-dot"></span><span id="instruction-text">Click the water or press Space to throw.</span><kbd>SPACE</kbd></div>
           </div>
           <div class="pond-bottom-bar">
+            <div class="playback" id="playback">
+              <a id="pond-mode" href="?pond=3d">Play in 3D</a>
+              <span id="mode-note" hidden>WebGL 2 unavailable. Playing in 2D.</span>
+              <template id="time-controls">
+                <button id="pause-button" aria-keyshortcuts="P" title="Pause or resume (P)">Pause</button>
+                <button id="slow-button" aria-keyshortcuts="S" aria-pressed="false" title="Toggle quarter speed (S)">¼ speed</button>
+                <button id="step-button" aria-keyshortcuts="." title="Advance one frame (.)" disabled>Step</button>
+              </template>
+            </div>
             <div class="share-block" data-assist-only><span class="share-label">WHO GOT THE PELLETS?</span><div class="share-meter" aria-label="Share of eaten food that went to fish"><span id="share-fill"></span></div><span class="share-value"><strong id="share-value">—</strong> to the fish</span></div>
             <div class="pond-actions"><button id="refill-button" class="small-button refill-button">Pellet machine <span>5 kr</span></button><button id="scatter-button" class="small-button" disabled>Throw pellets <span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 12 8-8M4 4h8v8"/></svg></span></button><button id="debug-button" class="small-button debug-button" aria-label="Debug mode" aria-pressed="false" aria-expanded="false" aria-controls="debug-panel">Debug</button><button id="restart-button" class="icon-button" aria-label="Begin a new visit" title="Begin a new visit">↻</button></div>
           </div>

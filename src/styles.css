@@ -32,6 +32,8 @@ h1 em { color: #859775; font-weight: normal; }
 .pond-card { position: relative; aspect-ratio: 3 / 2; border-radius: 14px; overflow: hidden; background: #33756e; box-shadow: 0 8px 25px #34514215; isolation: isolate; }
 #pond { width: 100%; height: 100%; touch-action: none; }
 #pond canvas { display: block; cursor: crosshair; }
+#pond .painted-garden { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+#pond .painted-garden + canvas { position: relative; }
 .loading { position: absolute; inset: 0; background: #e9edde; display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 5; font: italic 22px Georgia, serif; }
 .loading .brand-fish { width: 100px; height: 100px; }
 .pond-hud { pointer-events: none; position: absolute; top: 20px; right: 20px; left: 20px; display: flex; align-items: flex-start; justify-content: space-between; }
@@ -62,6 +64,19 @@ kbd { margin-left: 5px; color: #89907e; font: 8px ui-monospace, monospace; borde
 .share-value { font-size: 10px; color: #939586; }
 .share-value strong { color: #5b7350; font-weight: 600; }
 .pond-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 15px; }
+.playback, #time-controls { display: flex; align-items: center; gap: 5px; }
+.playback { margin-right: auto; font-size: 13px; color: var(--green); }
+.playback a { color: inherit; text-underline-offset: 4px; padding: 9px 10px 9px 0; }
+.playback button { border-radius: 8px; padding: 0 11px; height: 39px; background: #e8eade; }
+.playback button:disabled { background: transparent; }
+.playback button[aria-pressed="true"] { color: #fffcf0; background: var(--green); }
+.playback button:enabled:hover { filter: brightness(.94); }
+#pause-button { min-width: 76px; }
+@media (max-width: 840px) {
+  .playback { font-size: 12px; }
+  .playback button { padding: 0 8px; }
+  .pond-bottom-bar:has(.playback) { gap: 9px; }
+}
 .small-button { background: #e8eade; border: 1px solid #dedfd1; border-radius: 8px; padding: 10px 15px; font-size: 13px; font-weight: 500; min-height: 40px; }
 .small-button span { margin-left: 12px; }
 .small-button:enabled:hover { filter: brightness(.94); }
