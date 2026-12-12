@@ -2,13 +2,14 @@ import { chromium } from 'playwright';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
 
 // Capture the shipped offline game on a deterministic clock. On machines
 // without GPU acceleration, encoding may run slower than the game clock.
 const output = resolve(process.argv[2] ?? 'test-results/painted-pond');
 const movie = process.argv.includes('--movie');
 const folder = join(output, 'frames');
-const path = 'http://127.0.0.1:7087/Feed-the-Fish-3D.html';
 const html = await readFile(resolve('dist/Feed-the-Fish-3D.html'));
 await mkdir(folder,{recursive:true});
 const browser = await chromium.launch({
@@ -16,10 +17,21 @@ const browser = await chromium.launch({
   args:['--enable-unsafe-swiftshader','--use-angle=swiftshader'],
 });
 const errors = [];
+// Stream the one file directly to Chromium. Sending three copies of a
+// large HTML file through the DevTools transport can stall a navigation.
+const server = createServer((_req,res)=>{
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Content-Length':html.length});
+  res.end(html);
+});
 try {
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  const path = `http://127.0.0.1:${server.address().port}/Feed-the-Fish-3D.html`;
   const page = await browser.newPage({viewport:{width:1440,height:1000},deviceScaleFactor:movie ? 1 : 2});
-  page.on('pageerror', e=>errors.push(e.message));
-  page.on('console', e=>{ if(e.type()==='error') errors.push(e.text()); });
+  const report = e=>{ errors.push(e.slice(0,800)); console.error(errors.at(-1)); };
+  page.on('pageerror', e=>report(e.stack || e.message));
+  page.on('console', e=>{ if(e.type()==='error') report(e.text()); });
+  page.setDefaultTimeout(60000);
   await page.addInitScript(()=>document.addEventListener('pond:ready',e=>{
     window.scene = e.detail;
     window.scene.game.loop.stop();
@@ -29,9 +41,9 @@ try {
   await page.route('**/*',route=>{
     const url = new URL(route.request().url());
     if(url.origin + url.pathname === path && route.request().isNavigationRequest()) {
-      return route.fulfill({contentType:'text/html',body:html});
+      return route.continue();
     }
-    errors.push('Unexpected request '+route.request().url());
+    report('Unexpected request '+route.request().url());
     return route.abort();
   });
   await page.goto(path);
@@ -73,9 +85,10 @@ try {
   })));
   if (!movie) {
     await page.locator('#pond-mode').click();
-    await page.waitForFunction(()=>window.scene?.ready && scene.textures.exists('pond-art'));
+    await page.waitForURL(path+'?pond=classic');
+    await page.waitForFunction(()=>window.scene?.ready);
     const classic = await page.evaluate(()=>{
-      if (!scene.textures.exists('swan') || scene.renderer2d || !scene.game.config.pixelArt) {
+      if (!scene.textures.exists('pond-art') || !scene.textures.exists('swan') || scene.renderer2d || !scene.game.config.pixelArt) {
         throw new Error('Play in 2D did not open the sprite game');
       }
       scene.world.swan.invite(.1);
@@ -90,11 +103,13 @@ try {
     });
     await writeFile(join(output,'pixel-pond.jpg'),Buffer.from(classic,'base64'));
     await page.locator('#pond-mode').click();
+    await page.waitForURL(path+'?pond=3d');
     await page.waitForFunction(()=>window.scene?.renderer2d?.volume);
     console.log('Offline visit passed in both directions');
   }
 } finally {
   await browser.close();
+  server.close();
 }
 if (errors.length) throw new Error(errors.join('\n'));
 if(movie) {
