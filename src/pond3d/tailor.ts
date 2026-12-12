@@ -12,26 +12,49 @@ export interface Pattern {
 export class Tailor {
   private patterns = new Map<string, Pattern>();
   private art: Art;
-  private canvas = document.createElement('canvas');
+  private plates = new Map<string, ImageData>();
+
+  private plate(name: string) {
+    const cached = this.plates.get(name);
+    if (cached) return cached;
+    // Read each source once at its native resolution. Repeatedly resizing
+    // and reading the same 2D context can lose a crop on software WebGL.
+    const image = this.art(name);
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth || image.width;
+    canvas.height = image.naturalHeight || image.height;
+    const c = canvas.getContext('2d',{willReadFrequently:true})!;
+    c.drawImage(image,0,0);
+    const data = c.getImageData(0,0,canvas.width,canvas.height);
+    this.plates.set(name,data);
+    return data;
+  }
   constructor(art: Art) { this.art = art; }
   cut(name: string, crop: Crop, count = 30): Pattern {
     const key = name + ':' + crop.join(',') + ':' + count;
     const known = this.patterns.get(key);
     if (known) return known;
     const [left,top,width,height] = crop;
-    this.canvas.width = width; this.canvas.height = height;
-    const c = this.canvas.getContext('2d',{willReadFrequently:true})!;
-    c.drawImage(this.art(name),left,top,width,height,0,0,width,height);
-    const pixels = c.getImageData(0,0,width,height).data;
+    const plate = this.plate(name);
     const bands: Section[] = [];
     for (let y=0;y<height;y++) {
       let lo = width, hi = -1;
       for (let x=0;x<width;x++) {
-        if (pixels[(y*width+x)*4+3] < 153) continue;
+        if (plate.data[((top+y)*plate.width+left+x)*4+3] < 153) continue;
         lo = Math.min(lo,x); hi = x;
       }
       if (hi - lo > width * .035) {
         bands.push({x:left+(lo+hi+1)/2,y:top+y+.5,radius:(hi-lo+1)/2});
+      }
+    }
+    if (bands.length < 2) {
+      // Keep playing if a browser withholds the alpha channel. A tapered
+      // section is preferable to dropping the entire cast and game loop.
+      console.error('Missing silhouette',key,plate.width,plate.height);
+      for (let i=0;i<=count;i++) {
+        const t = i/count;
+        bands.push({x:left+width*.5, y:top+(height-1)*t,
+          radius:width*(.32+.17*Math.sin(Math.PI*t))});
       }
     }
     const rows = Array.from({length:count+1},(_,i) => {
