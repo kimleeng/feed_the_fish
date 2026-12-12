@@ -1,0 +1,59 @@
+name: Painted pond playtest
+on:
+  push:
+    branches: [codex/painted-pond-3d]
+    paths:
+      - .github/workflows/painted-pond.yml
+      - src/**
+      - scripts/export-game.mjs
+      - scripts/review-3d.mjs
+      - index.html
+      - package*.json
+      - vite.config.ts
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Check media tools
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y ffmpeg
+          fi
+          echo "CHROMIUM_EXECUTABLE_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - run: npm run build:offline
+      - name: Package the standalone game
+        uses: actions/upload-artifact@v4
+        with:
+          name: Feed-the-Fish-3D
+          path: dist/Feed-the-Fish-3D.html
+          if-no-files-found: error
+      - name: Verify the offline game and capture gameplay
+        run: npm run review:3d -- test-results/stills
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Painted-pond-stills
+          path: test-results/stills/*.jpg
+          if-no-files-found: error
+      - name: Capture the swan visit
+        run: npm run review:3d -- test-results/visit --movie
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Painted-pond-video
+          path: test-results/visit/*.mp4
+          if-no-files-found: error
