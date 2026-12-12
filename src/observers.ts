@@ -241,7 +241,7 @@ export class ObserverCrowd {
     person.nextIdleAt = this.elapsed + 12.5 + this.idleRandom() * 10;
   }
 
-  step(seconds: number): void {
+  step(seconds: number, spatial = false): void {
     const dt = Math.max(0, Math.min(seconds, 0.1));
     if (dt === 0) return;
     this.elapsed += dt;
@@ -272,7 +272,10 @@ export class ObserverCrowd {
         person.state = 'walking'; person.stop = null; person.watchDuration = 0; person.watchRemaining = 0;
       }
       const remaining = person.state === 'approaching' && person.stop ? Math.abs(person.stop.x - person.x) : Infinity;
-      const walk = walkingAdvance(person.velocity, person.speed, remaining, person.age === 'kid' ? 130 : 100, dt);
+      // The taller models cover more ground at a comfortable cadence.
+      // Keep the original measured walking pace for the sprite sheets.
+      const pace = !spatial ? 1 : person.age === 'kid' ? 1.16 : person.look === 2 ? 1.24 : 1.38;
+      const walk = walkingAdvance(person.velocity, person.speed*pace, remaining, person.age === 'kid' ? 130 : 100, dt);
       person.velocity = walk.velocity;
       person.x += person.direction * walk.distance;
       if (person.state === 'approaching' && person.stop) {

@@ -1,5 +1,5 @@
 import { Loom, type Art, type Crop, type Vec } from './mesh.ts';
-import { mix, TAU, TILT } from './movement.ts';
+import { mix, smooth, TAU, TILT } from './movement.ts';
 const { sin, cos } = Math;
 
 interface Section { x: number; y: number; radius: number }
@@ -80,9 +80,9 @@ export class Tailor {
 // the line of buttons and the face on the curved surface.
 export function garment(m: Loom, profile: Pattern, rear: Pattern,
   height: number, width: number, breadth: number, heading: number,
-  centre: (t: number) => Vec, sidePin = .5, backPin = .5, twist = 0, pleats = 0, oblique?: Pattern) {
+  centre: (t: number) => Vec, sidePin = .5, backPin = .5, twist = 0, pleats = 0, oblique?: Pattern, hemTurn = 0) {
   const count = profile.rows.length - 1;
-  const back = Math.abs(sin(heading));
+  const back = Math.max(0,-sin(heading));
   const blend = back ** 2 * (3 - 2*back);
   let base: Vec;
   m.surface(count,20,(t,s,i,j) => {
@@ -95,7 +95,7 @@ export function garment(m: Loom, profile: Pattern, rear: Pattern,
     const dz = (b.x-rear.left)/rear.width - backPin;
     const x = width * (dx + cap*u*a.radius/profile.width*fluting);
     const z = breadth * (dz + cap*v*b.radius/rear.width*fluting);
-    const angle = twist*(1-t);
+    const angle = mix(twist,hemTurn,t);
     const px = x*cos(angle)-z*sin(angle), pz = x*sin(angle)+z*cos(angle);
     const relief = (px*sin(heading)+pz*cos(heading))*TILT*.75;
     const sideU = a.x+u*a.radius*.95, rearU = b.x+v*b.radius*.95;
@@ -111,27 +111,36 @@ export function garment(m: Loom, profile: Pattern, rear: Pattern,
   });
 }
 
-// Skin a sleeve or trouser continuously across both bones. The rings stay
-// normal to the centre line, including through the flexed knee and elbow.
+// Sweep cloth along the bones. Across the short bend at the elbow or
+// knee, integrate a linear blend of the two tangents (a quadratic fillet).
+// This keeps the fabric continuous on both the inside and outside of a joint.
 export function limb(m: Loom, cloth: Pattern, start: Vec, joint: Vec, end: Vec,
-  thickness: number, seam: number, heading: number, shade: number, stop = 1, startAt = 0) {
-  const count = cloth.rows.length - 1;
-  const lo = Math.round(startAt*count), hi = Math.round(stop*count);
-  let angle = 0, x = 0, y = 0, z = 0;
-  m.surface(hi-lo,10,(t,s,i,j) => {
-    const row = cloth.rows[lo+i];
+  thickness: number, seam: number, heading: number, shade: number, stop = 1,
+  cuff?: (u: number, v: number) => Vec) {
+  const count = Math.round(stop*(cloth.rows.length-1));
+  const ax = (joint[0]-start[0])/seam, ay = (joint[1]-start[1])/seam, az = (joint[2]-start[2])/seam;
+  const bx = (end[0]-joint[0])/(1-seam), by = (end[1]-joint[1])/(1-seam), bz = (end[2]-joint[2])/(1-seam);
+  let x = 0, y = 0, z = 0, ca = 0, sa = 0, cb = 0, sb = 0;
+  m.surface(count,14,(t,s,i,j) => {
+    const row = cloth.rows[i];
     if (!j) {
-      const first = t < seam, a = first ? start : joint, b = first ? joint : end;
-      const r = first ? t/seam : (t-seam)/(1-seam);
-      x = mix(a[0],b[0],r); y = mix(a[1],b[1],r); z = mix(a[2],b[2],r);
-      angle = Math.atan2(b[0]-a[0],a[1]-b[1]);
+      const w = .107;
+      const q = Math.max(0,Math.min(1,(t-seam+w)/(2*w)));
+      const b = t>seam+w ? t-seam : w*q*q;
+      const a = t-b;
+      x = start[0]+ax*a+bx*b; y = start[1]+ay*a+by*b; z = start[2]+az*a+bz*b;
+      const dx = mix(ax,bx,q), dy = mix(ay,by,q), dz = mix(az,bz,q);
+      const planar = Math.max(.001,Math.hypot(dx,dy)), length = Math.hypot(planar,dz);
+      ca = -dy/planar; sa = dx/planar; cb = planar/length; sb = dz/length;
     }
     const u = cos(TAU*s), v = sin(TAU*s);
-    const cap = (i === 0 || (stop===1 && i===hi-lo)) ? .14 : 1;
+    const cap = (i === 0 || (!cuff && i===count)) ? .14 : 1;
     const r = thickness*row.radius/cloth.width*cap;
-    const rise = .26*(u*cos(angle)*sin(heading) + v*cos(heading));
-    m.point(x + r*u*cos(angle), y + r*(u*sin(angle)+rise), z + r*v*.94,
-      row.x + row.radius*.92*(u*cos(heading) - v*sin(heading)) * (cos(heading)<0?-1:1),row.y,
-      0xffffff,shade);
+    let px = x+r*(u*ca-v*sa*sb), py = y+r*(u*sa+v*ca*sb), pz = z+r*v*cb;
+    if (cuff && t>.91) {
+      const target = cuff(u,v), pin = smooth((t-.91)/.09);
+      px = mix(px,target[0],pin); py = mix(py,target[1],pin); pz = mix(pz,target[2],pin);
+    }
+    m.point(px,py,pz,row.x + row.radius*.94*(u*cos(.72*sin(heading))-v*sin(.72*sin(heading))),row.y,0xffffff,shade);
   });
 }

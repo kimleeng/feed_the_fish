@@ -27,7 +27,10 @@ try {
   // Serve just the portable file in memory. Any dependent script, style
   // or image request is a broken offline export and must fail the check.
   await page.route('**/*',route=>{
-    if(route.request().url()===path) return route.fulfill({contentType:'text/html',body:html});
+    const url = new URL(route.request().url());
+    if(url.origin + url.pathname === path && route.request().isNavigationRequest()) {
+      return route.fulfill({contentType:'text/html',body:html});
+    }
     errors.push('Unexpected request '+route.request().url());
     return route.abort();
   });
@@ -68,6 +71,28 @@ try {
     swan:scene.world.swan.phase, score:scene.world.score,
     throws:scene.world.handfuls, fishFood:scene.world.fishFood, birdFood:scene.world.birdFood,
   })));
+  if (!movie) {
+    await page.locator('#pond-mode').click();
+    await page.waitForFunction(()=>window.scene?.ready && scene.textures.exists('pond-art'));
+    const classic = await page.evaluate(()=>{
+      if (!scene.textures.exists('swan') || scene.renderer2d || !scene.game.config.pixelArt) {
+        throw new Error('Play in 2D did not open the sprite game');
+      }
+      scene.world.swan.invite(.1);
+      scene.buyPellets();
+      for (let i=1;i<=360;i++) {
+        if (i===250) scene.scatter({x:390,y:405});
+        if (i===360) scene.game.step(i*1000/60,1000/60);
+        else scene.update(i*1000/60,1000/60);
+      }
+      if (scene.world.swan.phase!=='visiting' || scene.world.handfuls!==9) throw new Error('Pixel visit failed');
+      return scene.game.canvas.toDataURL('image/jpeg',.98).split(',')[1];
+    });
+    await writeFile(join(output,'pixel-pond.jpg'),Buffer.from(classic,'base64'));
+    await page.locator('#pond-mode').click();
+    await page.waitForFunction(()=>window.scene?.renderer2d?.volume);
+    console.log('Offline visit passed in both directions');
+  }
 } finally {
   await browser.close();
 }
@@ -81,4 +106,6 @@ if(movie) {
   encode('pond',['-framerate','60','-i',join(folder,'%04d.jpg')]);
   encode('slow-motion',['-framerate','24','-start_number','59','-i',join(folder,'%04d.jpg'),
     '-frames:v','112','-vf','crop=720:480:480:96,scale=1200:800:flags=lanczos']);
+  encode('walkers',['-framerate','60','-i',join(folder,'%04d.jpg'),
+    '-frames:v','390','-vf',"crop=448:288:'max(0,52*t-76)':512,scale=1120:720:flags=lanczos"]);
 }

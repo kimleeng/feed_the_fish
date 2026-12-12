@@ -219,5 +219,5 @@ export function spline(rows: number[][], t: number) {
   const a = rows[Math.max(0, i - 1)], b = rows[i];
   const c = rows[Math.min(i + 1, rows.length - 1)], d = rows[Math.min(i + 2, rows.length - 1)];
   return b.map((v, k) => mix(v, c[k], f) + .5 * f * (1 - f) *
-    ((v * 2 - a[k] - c[k]) * (1 - f) + (v + d[k] - 2 * c[k]) * f));
+    ((v * 2 - a[k] - c[k]) * (1 - f) - (v + d[k] - 2 * c[k]) * f));
 }

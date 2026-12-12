@@ -458,7 +458,7 @@ export class PondSimulation {
     this.employee.step(dt, this.machine);
     this.elapsed += dt;
     this.wind.advanceTo(this.elapsed);
-    this.crowd.step(dt);
+    this.crowd.step(dt, this.spatial);
     this.throwQueue = this.throwQueue.filter(action => this.elapsed < action.startedAt + THROW_MOTIONS[action.animation].duration);
     const released = this.currentThrow;
     if (released) this.throwFacing = released.facing;
