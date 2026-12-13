@@ -12,8 +12,10 @@ import type { Motion } from '../motion.ts';
 import { drawDispenser } from '../dispenser.ts';
 import { drawEmployee } from '../keeper.ts';
 import { MACHINE_POSITION } from '../restocking.ts';
+import { THROW_MOTIONS } from '../throws.ts';
 
 export class Garden3D {
+  paintStudy = true;
   private renderer: THREE.WebGLRenderer;
   private camera = new THREE.OrthographicCamera(-600,600,400,-400,.1,4800);
   private swimming = new Swimming();
@@ -28,6 +30,7 @@ export class Garden3D {
   private frozen = '';
   private palm = {x:600,y:684};
   private ready = 0;
+  private releases: number[] = [];
   private world?: PondSimulation;
   private water: Water;
 
@@ -50,9 +53,16 @@ export class Garden3D {
     if (world !== this.world) {
       this.world = world;
       this.ready = 0;
+      this.releases.length = 0;
       this.frozen = '';
     }
     for (const a of world.animals) this.swimming.advance(a,dt);
+    const action = world.currentThrow;
+    if (action) {
+      const release = action.startedAt+THROW_MOTIONS[action.animation].releaseDelay;
+      if (world.elapsed>=release && this.releases.at(-1)!==release) this.releases.push(release);
+    }
+    if (world.elapsed-this.releases[0]>3) this.releases.shift();
     const up = world.currentThrow || (world.handfuls > 0 && !world.machine.busy);
     this.ready = clamp(this.ready + (up ? 1 : -1)*dt*2.85);
   }
@@ -86,7 +96,7 @@ export class Garden3D {
   paint(overlay: HTMLCanvasElement, w: PondSimulation, still: boolean, debug: boolean, motion: Motion) {
     const { camera, renderer, fish, flock, surface, people } = this;
     const width = overlay.width;
-    const frozen = w.paused ? [w.elapsed,w.machine.fillFraction,width,still,debug].join('/') : '';
+    const frozen = w.paused ? [w.elapsed,w.machine.fillFraction,width,still,debug,this.paintStudy].join('/') : '';
     if (frozen && frozen === this.frozen && !renderer.getContext().isContextLost()) return this.palm;
     this.frozen = frozen;
     if (renderer.domElement.width !== width) renderer.setSize(width,overlay.height,false);
@@ -104,8 +114,9 @@ export class Garden3D {
         if (rise) ripples(surface,a,pose,time,rise);
       }
     }
-    this.palm = toddler(people,surface,this.tailor,w,time,this.ready);
-    for (const p of w.crowd.people) visitor(people,surface,this.tailor,p,motion.visitorYaw(p),time,still);
+    this.palm = toddler(people,surface,this.tailor,w,time,this.ready,this.paintStudy);
+    const promenade = this.paintStudy ? {people:w.crowd.people,releases:this.releases} : undefined;
+    for (const p of w.crowd.people) visitor(people,surface,this.tailor,p,motion.visitorYaw(p),time,still,promenade);
     this.props(w,motion,still);
     fish.commit(); flock.commit(); surface.commit(); people.commit();
     this.water.paint(renderer,camera,w,fish.scene,flock.scene,still);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { TILT, UP, TAU, mix } from './movement.ts';
+import { bristlePlate, oilLight } from './oils.ts';
 
 export type Art = (name: string) => HTMLImageElement;
 export type Vec = [number, number, number];
@@ -33,6 +34,9 @@ varying vec3 world;
 varying vec4 tint;
 varying vec2 paint;
 varying vec3 back;
+#ifdef OIL
+${oilLight}
+#endif
 void main(){
   if (world.y < waterline) discard;
   vec4 ink = vec4(1.);
@@ -48,12 +52,16 @@ void main(){
     vec3 eye = normalize(vec3(0.,.49,1.));
     float l = dot(n, normalize(vec3(.58,.8,-.25)));
     float rim = pow(1.-clamp(dot(n,eye),0.,1.),2.);
+    #ifdef OIL
+    c = paintLight(base,n,rim);
+    #else
     float sun = smoothstep(.18,.92,l);
     c *= mix(vec3(.79,.80,.89), vec3(1.09,1.045,1.01), smoothstep(-.8,.7,l));
     c += vec3(.13,.084,.03)*sun*(.35+rim*3.);
     c += vec3(.021,.055,.076)*max(0.,-n.y);
     c = mix(base,c,textureLight);
     c += vec3(.046,.018,-.012)*sun;
+    #endif
   }
   float light = clamp(1.0 + world.y * .022,.03,1.);
   gl_FragColor = submerged ? vec4(c*light,light) : vec4(c,tint.a);
@@ -69,11 +77,14 @@ class Batch {
   private indices!: THREE.BufferAttribute;
   private capacity = 0;
   texture: THREE.Texture;
-  constructor(texture: THREE.Texture, unlit: boolean, waterline: number, submerged: boolean, textureLight: number) {
+  constructor(texture: THREE.Texture, unlit: boolean, waterline: number, submerged: boolean, textureLight: number,
+    oils?: { plate: THREE.DataTexture; frequency: THREE.Vector2; portrait: boolean }) {
     this.texture = texture;
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({
       vertexShader, fragmentShader, side: THREE.DoubleSide,
+      defines: oils ? { OIL: 1 } : {},
       uniforms: { sheet: { value: texture }, unlit: { value: unlit }, waterline: { value: waterline },
+        ...(oils && { bristles:{value:oils.plate}, frequency:{value:oils.frequency}, portrait:{value:oils.portrait} }),
         submerged: { value: submerged }, textureLight: { value: textureLight } },
       transparent: unlit, depthWrite: !unlit, forceSinglePass: true,
     }));
@@ -136,6 +147,8 @@ export function paintTexture(image: HTMLImageElement | HTMLCanvasElement) {
 
 export class Loom {
   scene = new THREE.Scene();
+  private bristles?: THREE.DataTexture;
+  private textures = new Map<string, THREE.Texture>();
   private batches = new Map<string, Batch>();
   private batch!: Batch;
   private data!: THREE.TypedArray;
@@ -162,14 +175,31 @@ export class Loom {
   }
   dispose() {
     for (const b of this.batches.values()) {
-      b.mesh.geometry.dispose(); b.mesh.material.dispose(); b.texture.dispose();
+      b.mesh.geometry.dispose(); b.mesh.material.dispose();
     }
+    for (const texture of this.textures.values()) texture.dispose();
+    this.bristles?.dispose();
   }
-  use(name: string, width: number, height: number, source?: HTMLCanvasElement) {
-    let b = this.batches.get(name);
+  oils(name: string, width: number, height: number) {
+    this.use(name,width,height,undefined,true);
+  }
+  get painted() { return this.batch.mesh.material.defines.OIL===1; }
+  use(name: string, width: number, height: number, source?: HTMLCanvasElement, oil = false) {
+    const key = oil ? 'oils/'+name : name;
+    let b = this.batches.get(key);
     if (!b) {
-      b = new Batch(paintTexture(source ?? this.art(name)), this.unlit, this.waterline, this.submerged, this.textureLight);
-      this.batches.set(name, b);
+      let texture = this.textures.get(name);
+      if (!texture) {
+        texture = paintTexture(source ?? this.art(name));
+        this.textures.set(name,texture);
+      }
+      const portrait = name==='sunday-faces';
+      const oils = oil ? {
+        plate: this.bristles ??= bristlePlate(), portrait,
+        frequency: new THREE.Vector2(width,height).divideScalar(portrait ? 248 : 164),
+      } : undefined;
+      b = new Batch(texture,this.unlit,this.waterline,this.submerged,this.textureLight,oils);
+      this.batches.set(key, b);
       this.scene.add(b.mesh);
     }
     if (source) b.texture.needsUpdate = true;

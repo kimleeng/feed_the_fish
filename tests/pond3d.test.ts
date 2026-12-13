@@ -6,9 +6,27 @@ import { THROW_MOTIONS, type ThrowAnimation } from '../src/throws.ts';
 import { bearing, delta, LENGTHS, project, steer, Swimming } from '../src/pond3d/movement.ts';
 import { gestureAt } from '../src/pond3d/boy.ts';
 import { flightPose } from '../src/pond3d/birds.ts';
+import { companion, noticeThrow } from '../src/pond3d/sunday.ts';
 
 const near = (a: number,b: number,tolerance = 1e-6) => assert.ok(Math.abs(a-b)<tolerance, a+' and '+b);
 const dt = 1/60;
+
+test('a passerby notices a child within sight and follows successive throws without snapping back',()=>{
+  const pond = new PondSimulation(359);
+  pond.crowd.openPromenade();
+  const [man,girl] = pond.crowd.people;
+  assert.ok(companion(man,[girl])>.8);
+  assert.equal(companion(man,[{...girl,x:man.x-35}]),0);
+  assert.equal(companion(man,[{...girl,y:man.y-110}]),0);
+  assert.equal(noticeThrow(man,1,[0]),0);
+  const close = {...man,x:DOCK_POSITION.x-180};
+  assert.equal(noticeThrow(close,0,[0]),0);
+  assert.equal(noticeThrow(close,.86,[0]),1);
+  assert.equal(noticeThrow(close,.86,[0,.86]),1);
+  assert.equal(noticeThrow(close,1.98,[0,.86]),1);
+  assert.equal(noticeThrow(close,4,[0,.86]),0);
+  assert.equal(noticeThrow({...close,direction:-1},1,[0]),0);
+});
 
 function visit() {
   const pond = new PondSimulation(359);

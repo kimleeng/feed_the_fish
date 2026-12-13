@@ -52,6 +52,16 @@ test.describe('Painted pond',()=>{
       expect(air.swan).toBe('arriving');
       await page.keyboard.press('p');
       expect((await run(30)).t).toBe(air.t);
+      const study = page.getByRole('button',{name:'Paint study'});
+      await expect(study).toHaveAttribute('aria-pressed','true');
+      const paused = await page.locator('#pond').screenshot();
+      await study.click();
+      await expect(study).toHaveAttribute('aria-pressed','false');
+      expect((await run(1)).t).toBe(air.t);
+      expect((await page.locator('#pond').screenshot()).equals(paused)).toBe(false);
+      await study.click();
+      expect((await run(1)).t).toBe(air.t);
+      expect((await page.locator('#pond').screenshot()).equals(paused)).toBe(true);
       await page.locator('#step-button').click();
       const step = await run(1);
       expect(step.paused).toBe(true);

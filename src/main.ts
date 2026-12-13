@@ -172,6 +172,12 @@ document.addEventListener('pond:ready', event => {
     controls.id = template.id;
     controls.append(template.content);
     template.replaceWith(controls);
+    const garden = scene.renderer2d.volume;
+    const study = element('paint-study');
+    study.addEventListener('click', () => {
+      garden.paintStudy = !garden.paintStudy;
+      study.setAttribute('aria-pressed',String(garden.paintStudy));
+    });
     element('pause-button').addEventListener('click', () => scene.togglePause());
     element('step-button').addEventListener('click', () => scene.nextFrame());
     element('slow-button').addEventListener('click', () => {

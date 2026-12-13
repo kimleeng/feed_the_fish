@@ -84,6 +84,8 @@ export function garment(m: Loom, profile: Pattern, rear: Pattern,
   const count = profile.rows.length - 1;
   const back = Math.max(0,-sin(heading));
   const blend = back ** 2 * (3 - 2*back);
+  const painted = m.painted;
+  const side = cos(heading);
   let base: Vec;
   m.surface(count,20,(t,s,i,j) => {
     if (!j) base = centre(t);
@@ -98,7 +100,13 @@ export function garment(m: Loom, profile: Pattern, rear: Pattern,
     const angle = mix(twist,hemTurn,t);
     const px = x*cos(angle)-z*sin(angle), pz = x*sin(angle)+z*cos(angle);
     const relief = (px*sin(heading)+pz*cos(heading))*TILT*.75;
-    const sideU = a.x+u*a.radius*.95, rearU = b.x+v*b.radius*.95;
+    // At oblique angles keep the side artwork on the side of the
+    // garment. Blend across the fold that rotates into view instead
+    // of fading one entire print through the other.
+    const across = u*side+v*back;
+    const edge = painted ? smooth((back-.42-u*.28*Math.abs(side))/.54) : blend;
+    const sideU = a.x+(painted ? mix(u,across*Math.sign(side),.65*back) : u)*a.radius*.95;
+    const rearU = b.x+(painted ? mix(v,across,.8*Math.abs(side)) : v)*b.radius*.95;
     if (oblique) {
       const mid = oblique.rows[i];
       const r = Math.asin(back)*4/Math.PI;
@@ -107,7 +115,7 @@ export function garment(m: Loom, profile: Pattern, rear: Pattern,
       m.point(base[0]+px,base[1]-height*t+relief,base[2]+pz,
         midU,mid.y,0xffffff,1,1,r<1 ? sideU : rearU,r<1 ? a.y : b.y,q*q*(3-2*q));
     } else m.point(base[0]+px,base[1] - height*t + relief,base[2]+pz,
-      sideU,a.y,0xffffff,1,1,rearU,b.y,blend);
+      sideU,a.y,0xffffff,1,1,rearU,b.y,edge);
   });
 }
 
@@ -118,6 +126,9 @@ export function limb(m: Loom, cloth: Pattern, start: Vec, joint: Vec, end: Vec,
   thickness: number, seam: number, heading: number, shade: number, stop = 1,
   cuff?: (u: number, v: number) => Vec) {
   const count = Math.round(stop*(cloth.rows.length-1));
+  const angle = m.painted ? Math.asin(sin(heading)) : .72*sin(heading);
+  const cu = cos(angle), su = sin(angle);
+  let warp = cu, weft = su;
   const ax = (joint[0]-start[0])/seam, ay = (joint[1]-start[1])/seam, az = (joint[2]-start[2])/seam;
   const bx = (end[0]-joint[0])/(1-seam), by = (end[1]-joint[1])/(1-seam), bz = (end[2]-joint[2])/(1-seam);
   let x = 0, y = 0, z = 0, ca = 0, sa = 0, cb = 0, sb = 0;
@@ -132,6 +143,15 @@ export function limb(m: Loom, cloth: Pattern, start: Vec, joint: Vec, end: Vec,
       const dx = mix(ax,bx,q), dy = mix(ay,by,q), dz = mix(az,bz,q);
       const planar = Math.max(.001,Math.hypot(dx,dy)), length = Math.hypot(planar,dz);
       ca = -dy/planar; sa = dx/planar; cb = planar/length; sb = dz/length;
+      if (m.painted) {
+        // Project the cloth across this section of the bent arm. Ease
+        // back to the original weave if we're looking straight up a cuff.
+        const a = su*ca+TILT*sa, b = cu*cb+sb*(TILT*ca-su*sa);
+        const len = Math.hypot(a,b);
+        const weight = smooth((len-.08)/.45);
+        warp = mix(cu,b/Math.max(.08,len),weight);
+        weft = mix(su,a/Math.max(.08,len),weight);
+      }
     }
     const u = cos(TAU*s), v = sin(TAU*s);
     const cap = (i === 0 || (!cuff && i===count)) ? .14 : 1;
@@ -141,6 +161,6 @@ export function limb(m: Loom, cloth: Pattern, start: Vec, joint: Vec, end: Vec,
       const target = cuff(u,v), pin = smooth((t-.91)/.09);
       px = mix(px,target[0],pin); py = mix(py,target[1],pin); pz = mix(pz,target[2],pin);
     }
-    m.point(px,py,pz,row.x + row.radius*.94*(u*cos(.72*sin(heading))-v*sin(.72*sin(heading))),row.y,0xffffff,shade);
+    m.point(px,py,pz,row.x + row.radius*.94*(u*warp-v*weft),row.y,0xffffff,shade);
   });
 }
