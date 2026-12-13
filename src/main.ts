@@ -12,6 +12,7 @@ import { pelletStockLevel } from './pellet-stock-art.ts';
 import { HandIconDeck, EMPTY_HAND_ICON } from './hand-icon.ts';
 import { paintHand, paintMachineCloseup } from './dispenser.ts';
 import { PondMusic } from './music.ts';
+import pavilion from './audio/pavilion.wav?url';
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const guide = element<HTMLDialogElement>('guide-dialog');
@@ -35,6 +36,7 @@ let best = 0;
 let soundOn = false;
 let audio: AudioContext | undefined;
 let music: PondMusic | undefined;
+let loadingMusic: Promise<PondMusic> | undefined;
 let soundRequest = 0;
 let lastPhase: VendingPhase = 'ready';
 let lastMachineFillLevel = -1;
@@ -227,7 +229,10 @@ guide.addEventListener('close', () => {
   pausedForGuide = false;
 });
 element('scatter-button').addEventListener('click', () => pond.scatter({ x: 600, y: 389 }));
-element('restart-button').addEventListener('click', () => pond.restart());
+element('restart-button').addEventListener('click', () => {
+  music?.newVisit();
+  pond.restart();
+});
 document.addEventListener('keydown', event => {
   if (guide.open || machine.open || (event.target instanceof HTMLElement && event.target.closest('input,textarea,#debug-panel'))) return;
   const control = event.target instanceof HTMLElement && event.target.closest('button,a');
@@ -251,17 +256,28 @@ document.addEventListener('visibilitychange', () => {
   syncMusic();
 });
 
+async function prepareMusic(context: AudioContext) {
+  if (pixel) return new PondMusic(context);
+  const response = await fetch(pavilion);
+  if (!response.ok) throw new Error('Unable to load the pavilion instruments');
+  return new PondMusic(context, await context.decodeAudioData(await response.arrayBuffer()));
+}
+
 element('sound-button').addEventListener('click', async () => {
   soundOn = !soundOn;
   const request = ++soundRequest;
   updateSoundButton();
   if (!soundOn) { music?.setPlaying(false); return; }
-  if (soundOn) {
-    try {
-      audio ??= new AudioContext(); await audio.resume();
-      if (request !== soundRequest || !soundOn) return;
-      music ??= new PondMusic(audio); syncMusic();
-    } catch { if (request === soundRequest) { soundOn = false; updateSoundButton(); } }
+  try {
+    audio ??= new AudioContext();
+    await audio.resume();
+    if (request !== soundRequest || !soundOn) return;
+    loadingMusic ??= prepareMusic(audio);
+    music = await loadingMusic;
+    if (request === soundRequest && soundOn) syncMusic();
+  } catch {
+    if (!music) loadingMusic = undefined;
+    if (request === soundRequest) { soundOn = false; updateSoundButton(); }
   }
 });
 function syncMusic(): void { music?.setPlaying(soundOn && !document.hidden && !pond?.world.paused); }
@@ -287,7 +303,10 @@ function tone(frequency: number, duration = 0.12): void {
   oscillator.onended = () => { oscillator.disconnect(); volume.disconnect(); };
   oscillator.start(); oscillator.stop(audio.currentTime + duration);
 }
-document.addEventListener('pond:toss', () => tone(480, 0.16));
+document.addEventListener('pond:toss', () => {
+  music?.release();
+  tone(480, 0.16);
+});
 document.addEventListener('pond:coin', () => tone(1000, 0.08));
 document.addEventListener('pond:bite', event => tone((event as CustomEvent).detail === 'bird' ? 320 : 750, 0.08));
 document.addEventListener('pond:lucky', () => tone(1046, 0.22));

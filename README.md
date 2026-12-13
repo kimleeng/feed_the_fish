@@ -186,9 +186,13 @@ scene.world.wind.seed;          // Seed for replaying this visit's weather
 
 ## Music
 
-**Sound on** plays *Lanterns on the Pond*, an original 90-second 8-bit melody inspired by Nordic folk phrasing and the fairy-tale mood of Hans Christian Andersen. A soft square-wave lead, a triangle bass, and plucked arpeggios move through a lilting 6/8 tune in D Dorian, with a quieter middle passage and a returning theme. The existing feeding and machine sounds play alongside it.
+Select **Sound on** in the painted pond to hear *A Waltz by the Pavilion*. This original 64-bar waltz takes its cue from the small orchestras that played in Danish pleasure gardens around 1900. Clarinet, violin and flute trade the melody over harp and plucked strings. A quieter passage in E minor leads back to G major. The pixel pond keeps *Lanterns on the Pond*, the original 6/8 chiptune in D Dorian.
 
-The visit starts silent. The first sound-button gesture renders the tune locally into one reusable looping buffer; no audio download is needed. Muting, opening the field guide, or hiding the page fades the music out, and returning resumes from its previous position. Repeated toggles keep one loop, with no stacking or timer-driven scheduling. Short attack/release envelopes, a soft filter, and a quiet loop boundary avoid harsh clicks. `src/music.ts` contains the composition and synth.
+Both scores follow the time between handfuls leaving the boy’s hand. A single throw lifts the tempo slightly. Repeated quick throws bring the waltz from 112 toward 152 beats per minute. When the pond settles, the music gradually returns to its opening pace. The browser schedules individual notes so their pitch stays steady. Queued clicks and individual pellets do not count as extra throws.
+
+Visits start silent. Muting, pausing, opening the field guide or hiding the page fades the music out. Resuming continues the phrase. The web game loads the instruments once, when sound is first enabled in a painted mode. The offline HTML includes them. See `src/waltz.ts` and `src/pixel-music.ts` for the scores and `src/music.ts` for playback.
+
+The 37 instrument samples in `src/audio/pavilion.wav` come from [Versilian Studios Chamber Orchestra 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e), released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Recordings by Sam Gossner and Simon Dalzell, sample cutting by Elan Hickler of Soundemote. For the game, the takes were trimmed, tuned, levelled, faded and assembled into a mono 24 kHz sample bank.
 
 ## Validate
 
