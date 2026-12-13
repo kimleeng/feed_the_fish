@@ -2,19 +2,24 @@ import { RESTOCK_THRESHOLD, type PelletMachine } from './vending.ts';
 import { EMPLOYEE_POUR_OFFSET } from './employee-pins.ts';
 import { walkingAdvance } from './walking.ts';
 
-export const MACHINE_POSITION = { x: 410, y: 746 };
+export const MACHINE_POSITION = { x: 365, y: 746 };
 export const EMPLOYEE_HEIGHT = 153;
 export const EMPLOYEE_SPEED = 52;
 // Place the drawn sack opening directly above the hopper, with the shoes on paving.
-export const EMPLOYEE_WORK_POSITION = {
-  x: MACHINE_POSITION.x - EMPLOYEE_POUR_OFFSET.x * EMPLOYEE_HEIGHT,
-  y: MACHINE_POSITION.y - 152 - EMPLOYEE_POUR_OFFSET.y * EMPLOYEE_HEIGHT,
-};
+function workPosition(machine: typeof MACHINE_POSITION) {
+  return {
+    x: machine.x - EMPLOYEE_POUR_OFFSET.x * EMPLOYEE_HEIGHT,
+    y: machine.y - 152 - EMPLOYEE_POUR_OFFSET.y * EMPLOYEE_HEIGHT,
+  };
+}
+export const EMPLOYEE_WORK_POSITION = workPosition(MACHINE_POSITION);
 const ENTRANCE = { x: -85, y: 778 };
 export type EmployeePhase = 'away' | 'arriving' | 'waiting' | 'opening' | 'lifting' | 'pouring' | 'closing' | 'leaving';
 export const RESTOCK_TIMING = { opening: 0.9, lifting: 0.8, pouring: 3, closing: 0.9 };
 
 export class MachineEmployee {
+  private readonly destination: typeof MACHINE_POSITION;
+  constructor(machine = MACHINE_POSITION) { this.destination = workPosition(machine); }
   phase: EmployeePhase = 'away';
   x = ENTRANCE.x;
   y = ENTRANCE.y;
@@ -46,7 +51,7 @@ export class MachineEmployee {
       this.enter('arriving');
     }
     if (this.walking) {
-      const target = this.phase === 'arriving' ? EMPLOYEE_WORK_POSITION : ENTRANCE;
+      const target = this.phase === 'arriving' ? this.destination : ENTRANCE;
       const dx = target.x - this.x, dy = target.y - this.y;
       const remaining = Math.hypot(dx, dy);
       const walk = walkingAdvance(this.velocity, EMPLOYEE_SPEED, remaining, 100, seconds);

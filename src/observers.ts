@@ -29,9 +29,11 @@ export interface Observer extends Point, ObserverIdleState {
 }
 
 export const OBSERVER_PATH = { start: -50, end: 1250, lanes: [760, 773, 784] };
-// Dry paving in front of the railing, leaving the machine and dock character clear.
+const APPROACH_DISTANCE = 80;
+const PROMENADE_PACE = 0.8;
+// Dry paving in front of the railing, clear of the bench, keeper, machine and child.
 export const WATCH_SPOTS: readonly Point[] = [
-  { x: 270, y: 738 }, { x: 335, y: 735 }, { x: 490, y: 740 },
+  { x: 245, y: 738 }, { x: 431, y: 735 }, { x: 495, y: 740 },
   { x: 725, y: 738 }, { x: 800, y: 735 }, { x: 870, y: 738 }, { x: 935, y: 744 },
 ];
 export const OBSERVER_INTEREST = {
@@ -39,8 +41,21 @@ export const OBSERVER_INTEREST = {
   kid: { stopChance: 0.9, longWatchChance: 0.52, short: [6, 15], long: [40, 90] },
 } as const;
 
-function pathY(x: number, lane: number): number {
+export function pathY(x: number, lane: number): number {
   return lane - Math.sin(Math.max(0, Math.min(1200, x)) / 1200 * Math.PI) * 7;
+}
+
+// Follow the same curve out and back. At the leftmost stop, merge onto
+// the paving in front of the bench before turning around its right corner.
+export function watchPathY(x: number, lane: number, stop: Point): number {
+  const y = pathY(x, lane);
+  if (stop === WATCH_SPOTS[0] && x < stop.x) {
+    const corner = { x: 217, y: 756 };
+    const start = stop.x - APPROACH_DISTANCE;
+    if (x <= corner.x) return y + (corner.y - y) * pathBlend((x - start) / (corner.x - start));
+    return corner.y + (stop.y - corner.y) * pathBlend((x - corner.x) / (stop.x - corner.x));
+  }
+  return y + (stop.y - y) * pathBlend(1 - Math.abs(x - stop.x) / APPROACH_DISTANCE);
 }
 
 export class ObserverCrowd {
@@ -73,7 +88,45 @@ export class ObserverCrowd {
       const progress = (i + 0.5) / count + (this.random() - 0.5) * 0.1;
       this.arrive(progress, i === 0 ? 'adult' : i === 1 ? 'kid' : undefined);
     }
+    this.spaceOpeningWalkers();
     this.arrivalIn = this.nextArrival();
+  }
+
+  private spaceOpeningWalkers(): void {
+    // Reserve the fixed watching spots first. Opposite directions can otherwise
+    // put two walkers at the same starting point on the very first frame.
+    const occupied = this.people.filter(p => p.state === 'watching').map(p => p.x);
+    for (const p of this.people) {
+      if (p.state === 'watching') continue;
+      const gap = 72;
+      const choices = [p.x, ...occupied.flatMap(x => [x - gap, x + gap])];
+      const free = choices.filter(x => x >= 30 && x <= 1170 &&
+        (!p.stop || (p.stop.x - x) * p.direction >= APPROACH_DISTANCE) &&
+        occupied.every(other => Math.abs(x - other) >= gap));
+      p.x = free.sort((a, b) => Math.abs(p.x - a) - Math.abs(p.x - b))[0] ?? p.x;
+      p.y = pathY(p.x, p.lane);
+      occupied.push(p.x);
+    }
+  }
+
+  // The opening visit brings the four generations past the dock together.
+  // All four immediately join the same traffic and watching rules as later arrivals.
+  openPromenade(): void {
+    const opening = [
+      { age: 'adult', look: 0, x: 92, direction: 1, lane: 780, speed: 38 },
+      { age: 'kid', look: 1, x: 175, direction: 1, lane: 760, speed: 44 },
+      // Open on the planted heel of the last stride before the rail.
+      { age: 'adult', look: 5, x: 910, direction: -1, lane: 780, speed: 38 },
+      { age: 'adult', look: 2, x: 1090, direction: -1, lane: 763, speed: 32 },
+    ] as const;
+    this.people = opening.map((model,i) => {
+      const stop = i === 2 ? WATCH_SPOTS[4] : i === 3 ? WATCH_SPOTS[6] : null;
+      return { ...observerHabits(model.age,model.look,0,this.idleRandom), ...model, id:this.nextId++,
+        y:pathY(model.x,model.lane), scale:1,
+        state:stop ? 'approaching' : 'walking',
+        velocity:model.speed, stride:.2+i*.74, stop,
+        watchDuration:9, watchRemaining:9, interest:1, quietAfter:8, stopRoll:.2, hasWatched:false };
+    });
   }
 
   startWalkReview(): void {
@@ -108,7 +161,8 @@ export class ObserverCrowd {
 
   private inviteToWatch(person: Observer): void {
     if (person.state !== 'walking' || person.hasWatched || person.stopRoll >= this.stopChance(person)) return;
-    const available = WATCH_SPOTS.filter(spot => (spot.x - person.x) * person.direction > 50 &&
+    // A late invitation must leave room for the full bend toward the rail.
+    const available = WATCH_SPOTS.filter(spot => (spot.x - person.x) * person.direction >= APPROACH_DISTANCE &&
       !this.people.some(other => other.stop === spot));
     if (!available.length) return;
     const interest = OBSERVER_INTEREST[person.age];
@@ -143,7 +197,12 @@ export class ObserverCrowd {
     const x = direction === 1
       ? OBSERVER_PATH.start + (OBSERVER_PATH.end - OBSERVER_PATH.start) * progress
       : OBSERVER_PATH.end - (OBSERVER_PATH.end - OBSERVER_PATH.start) * progress;
-    const lane = OBSERVER_PATH.lanes[Math.floor(this.random() * OBSERVER_PATH.lanes.length)];
+    // Opposing foot traffic keeps to separate sides. A second walker can
+    // use the middle while the chosen lane stays fixed for the whole visit.
+    const [back, middle, front] = OBSERVER_PATH.lanes;
+    const lanes = [direction === 1 ? back : front];
+    if (this.people.some(p => p.lane === lanes[0]) && !this.people.some(p => p.lane === middle)) lanes.push(middle);
+    const lane = lanes[Math.floor(this.random() * lanes.length)];
     const looks = OBSERVER_LOOKS[age].map((_, index) => index);
     const unusedLooks = looks.filter(look => !this.people.some(person => person.age === age && person.look === look));
     const availableLooks = unusedLooks.length ? unusedLooks : looks;
@@ -183,7 +242,7 @@ export class ObserverCrowd {
     person.nextIdleAt = this.elapsed + 12.5 + this.idleRandom() * 10;
   }
 
-  step(seconds: number): void {
+  step(seconds: number, spatial = false): void {
     const dt = Math.max(0, Math.min(seconds, 0.1));
     if (dt === 0) return;
     this.elapsed += dt;
@@ -209,26 +268,27 @@ export class ObserverCrowd {
       }
       person.idle = null;
       const before = { x: person.x, y: person.y };
-      if (person.state === 'approaching' && person.stop && Math.abs(person.x - person.stop.x) > 80 &&
+      if (person.state === 'approaching' && person.stop && Math.abs(person.x - person.stop.x) > APPROACH_DISTANCE &&
         person.stopRoll >= this.stopChance(person)) {
         person.state = 'walking'; person.stop = null; person.watchDuration = 0; person.watchRemaining = 0;
       }
       const remaining = person.state === 'approaching' && person.stop ? Math.abs(person.stop.x - person.x) : Infinity;
-      const walk = walkingAdvance(person.velocity, person.speed, remaining, person.age === 'kid' ? 130 : 100, dt);
+      // Strides follow distance travelled. Scale acceleration by pace squared
+      // so the last step still brakes at the same spot before the turn.
+      const pace = spatial ? PROMENADE_PACE : 1;
+      const scale = !spatial ? 1 : person.age === 'kid' ? 1.795 : person.look === 2 ? 1.65 : 2.08;
+      const acceleration = (person.age === 'kid' ? 130 : 100) * pace ** 2;
+      const walk = walkingAdvance(person.velocity, person.speed * scale * pace, remaining, acceleration, dt);
       person.velocity = walk.velocity;
       person.x += person.direction * walk.distance;
       if (person.state === 'approaching' && person.stop) {
         if ((person.stop.x - person.x) * person.direction <= 0) {
           person.x = person.stop.x; person.y = person.stop.y; person.state = 'watching'; person.hasWatched = true;
           person.velocity = 0;
-        } else {
-          const approach = pathBlend(1 - Math.abs(person.x - person.stop.x) / 80);
-          person.y = pathY(person.x, person.lane) * (1 - approach) + person.stop.y * approach;
-        }
+        } else person.y = watchPathY(person.x, person.lane, person.stop);
       } else if (person.state === 'leaving' && person.stop) {
-        const departure = pathBlend(Math.abs(person.x - person.stop.x) / 80);
-        person.y = person.stop.y * (1 - departure) + pathY(person.x, person.lane) * departure;
-        if (departure === 1) { person.state = 'walking'; person.stop = null; }
+        person.y = watchPathY(person.x, person.lane, person.stop);
+        if (Math.abs(person.x - person.stop.x) >= APPROACH_DISTANCE) { person.state = 'walking'; person.stop = null; }
       } else person.y = pathY(person.x, person.lane);
       const travel = Math.hypot(person.x - before.x, person.y - before.y);
       person.stride += travel * 4 / walkingCycleDistance(person);

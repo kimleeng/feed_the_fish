@@ -1,21 +1,20 @@
-// One catalogue for arrivals, physical height and complete sprite-sheet layouts.
-// The autumn sheets include a ninth, rear-facing pose for watching the pond.
+// Heights in pond coordinates. watchingInSheet is for the archived sprite audit.
 export const OBSERVER_LOOKS = {
   adult: [
-    { name: 'Blue jacket', height: 158, watchingInSheet: false },
-    { name: 'Green cardigan', height: 153, watchingInSheet: false },
-    { name: 'Rust jacket', height: 149, watchingInSheet: false },
-    { name: 'Sand coat and blue scarf', height: 157, watchingInSheet: true },
-    { name: 'Navy quilted jacket and sage beanie', height: 164, watchingInSheet: true },
-    { name: 'Moss raincoat and burgundy scarf', height: 151, watchingInSheet: true },
+    { name: 'Blue jacket and flat cap', height: 172, watchingInSheet: false },
+    { name: 'Sage dress and daisy', height: 166, watchingInSheet: false },
+    { name: 'Rust cardigan and indigo skirt', height: 158, watchingInSheet: false },
+    { name: 'Straw boater and linen jacket', height: 178, watchingInSheet: true },
+    { name: 'Navy sailor and cream trousers', height: 174, watchingInSheet: true },
+    { name: 'Sunflower dress and rose ribbon', height: 167, watchingInSheet: true },
   ],
   kid: [
-    { name: 'Yellow jumper', height: 109, watchingInSheet: false },
-    { name: 'Coral top', height: 115, watchingInSheet: false },
-    { name: 'Teal top', height: 96, watchingInSheet: false },
-    { name: 'Mustard raincoat and wellies', height: 103, watchingInSheet: true },
-    { name: 'Teal raincoat and rose beanie', height: 115, watchingInSheet: true },
-    { name: 'Brick puffer and corduroys', height: 126, watchingInSheet: true },
+    { name: 'Ochre sweater', height: 119, watchingInSheet: false },
+    { name: 'Coral dress and bow', height: 123, watchingInSheet: false },
+    { name: 'Little sailor', height: 110, watchingInSheet: false },
+    { name: 'Sunshine pinafore', height: 115, watchingInSheet: true },
+    { name: 'Blue dress and pink ribbons', height: 123, watchingInSheet: true },
+    { name: 'Russet vest and cap', height: 129, watchingInSheet: true },
   ],
 } as const;
 

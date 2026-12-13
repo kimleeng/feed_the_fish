@@ -1,5 +1,4 @@
 import { test, expect } from '@playwright/test';
-import type Phaser from 'phaser';
 import type { PondScene } from '../../src/game.ts';
 import type { PondSimulation } from '../../src/simulation.ts';
 
@@ -9,7 +8,7 @@ test('rendered flight rises and descends in one continuous arc', async ({ page }
   await page.addInitScript(() => document.addEventListener('pond:ready', event => {
     (window as InspectedWindow).inspectedPond = (event as CustomEvent<PondScene>).detail;
   }));
-  await page.goto('/');
+  await page.goto('/?pond=painted');
   await expect(page.locator('#loading')).toBeHidden();
   const result = await page.evaluate(() => {
     const scene = (window as InspectedWindow).inspectedPond;
@@ -22,8 +21,8 @@ test('rendered flight rises and descends in one continuous arc', async ({ page }
     Object.assign(bird, { x: 350, y: 389, heading: 0, phase: 0, chewLeft: 0 });
     world.animals = [bird];
     scene.update(0, 0);
-    const sprite = scene.children.getByName('animal-' + bird.id) as Phaser.GameObjects.Sprite;
-    const samples = [{ x: sprite.x, y: sprite.y, altitude: bird.altitude, atlas: sprite.texture.key }];
+    const sample = () => ({ ...scene.renderer2d.getPose(bird), altitude: bird.altitude, flying: !!bird.flight });
+    const samples = [sample()];
     world.food = [{ id: 0, throwId: 0, x: 600, y: 695, origin: { x: 600, y: 695 }, target: { x: 750, y: 389 },
       launchHeight: 0, amount: 1, age: 0, phase: 'air', flightTime: 0, flightDuration: 10, height: 0,
       releaseAt: 0, arcScale: 1, lucky: false, bonusClaimed: false }];
@@ -34,7 +33,7 @@ test('rendered flight rises and descends in one continuous arc', async ({ page }
       const time = flight.duration * section / 8;
       while (flight.elapsed < time - 1e-10) world.step(Math.min(0.05, time - flight.elapsed));
       scene.update(0, 0);
-      samples.push({ x: sprite.x, y: sprite.y, altitude: bird.altitude, atlas: sprite.texture.key });
+      samples.push(sample());
       if (section === 4) apex = { ...bird, flight: { ...flight } };
     }
     // Keep the bird at the apex and trace its sampled screen positions for visual QA.
@@ -52,10 +51,10 @@ test('rendered flight rises and descends in one continuous arc', async ({ page }
   }
   expect(samples[0].y - samples[4].y).toBeCloseTo(height, 5);
   for (let section = 1; section < 8; section++) {
-    expect(samples[section].atlas).toBe('bird-flyers');
+    expect(samples[section].flying).toBe(true);
     expect(samples[section].y).toBeCloseTo(samples[8 - section].y, 5);
   }
   expect(samples[8].altitude).toBe(0);
-  expect(samples[8].atlas).toBe('bird-swimmers');
+  expect(samples[8].flying).toBe(false);
   await page.screenshot({ path: testInfo.outputPath('parabolic-bird-flight.png'), fullPage: true });
 });

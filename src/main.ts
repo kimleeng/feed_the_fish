@@ -1,17 +1,32 @@
 import './styles.css';
 import { createPond, type PondScene, type PondState } from './game.ts';
-import { SPECIES } from './simulation.ts';
+import { spatialCanvas } from './pond3d/scene.ts';
+import { createPixelPond, PixelScene } from './pixel-game.ts';
+import { pixelControls, pixelFill } from './pixel-art.ts';
 import { animalAtlas, animalFrame } from './appearance.ts';
+import { FieldGuide } from './field-guide.ts';
+import { portrait as paintPortrait } from './garden.ts';
 import { COIN_PRICE, THROWS_PER_COIN, type VendingPhase } from './vending.ts';
 import { LUCKY_BONUS_POINTS } from './throws.ts';
 import { pelletStockLevel } from './pellet-stock-art.ts';
-import { HandIconDeck } from './hand-icon.ts';
+import { HandIconDeck, EMPTY_HAND_ICON } from './hand-icon.ts';
+import { paintHand, paintMachineCloseup } from './dispenser.ts';
 import { PondMusic } from './music.ts';
+import pavilion from './audio/pavilion.wav?url';
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const guide = element<HTMLDialogElement>('guide-dialog');
+const fieldGuide = new FieldGuide();
+const callSwan = element<HTMLButtonElement>('call-swan');
 const machine = element<HTMLDialogElement>('machine-dialog');
-let pond: PondScene;
+const params = new URLSearchParams(location.search);
+// Keep the intermediate canvas paintings accessible for artwork reviews.
+const walkReview = ['walkReview', 'walkCompare'].some(k => params.get(k) === '1');
+const mode = params.get('pond') ?? (walkReview ? 'painted' : document.body.dataset.pond);
+const surface = mode === '3d' ? spatialCanvas() : null;
+const pixel = !surface && mode !== 'painted';
+if (pixel) pixelControls();
+let pond: PondScene | PixelScene;
 let pausedForGuide = false;
 let pausedForVisibility = false;
 let assistMode = false;
@@ -21,6 +36,7 @@ let best = 0;
 let soundOn = false;
 let audio: AudioContext | undefined;
 let music: PondMusic | undefined;
+let loadingMusic: Promise<PondMusic> | undefined;
 let soundRequest = 0;
 let lastPhase: VendingPhase = 'ready';
 let lastMachineFillLevel = -1;
@@ -55,9 +71,30 @@ element('debug-button').addEventListener('click', () => {
   try { localStorage.setItem('feed-the-fish-debug', debugMode ? 'on' : 'off'); } catch { /* Storage is optional. */ }
 });
 
+function updateSwanControl() {
+  const { swan, elapsed, paused } = pond.world;
+  const called = swan.arrivesAt !== null && swan.arrivesAt <= elapsed;
+  callSwan.disabled = swan.phase !== 'away' && (swan.phase !== 'waiting' || called);
+  const message = {
+    away: 'Away',
+    waiting: called ? (paused ? 'Called · resume to see the arrival' : 'Called') : 'On the way · call to skip the wait',
+    arriving: 'Flying in',
+    visiting: 'On the pond',
+    departing: 'Flying away',
+  }[swan.phase];
+  const status = element('swan-status');
+  if (status.textContent !== message) status.textContent = message;
+}
+callSwan.addEventListener('click', () => {
+  if (!debugMode || !pond?.ready) return;
+  pond.world.swan.invite(pond.world.elapsed);
+  updateSwanControl();
+});
+
 function updateDebugMetrics(state: PondState): void {
   const metrics = state.debug;
   if (!debugMode || !metrics) return;
+  updateSwanControl();
   const amount = (value: number) => Number(value.toFixed(2)).toString();
   element('debug-clock').textContent = `${state.paused ? 'Paused' : 'Live'} · ${metrics.elapsed.toFixed(1)}s`;
   element('debug-fps').textContent = `${Math.round(metrics.fps)} FPS`;
@@ -89,20 +126,19 @@ function updateDebugMetrics(state: PondState): void {
   }
 }
 
-function updateMachineFill(fillFraction: number, scene = pond): void {
-  const canvas = element<HTMLCanvasElement>('machine-fill');
+function updateMachineFill(fillFraction: number): void {
   const level = pelletStockLevel(fillFraction);
+  if (lastMachineFillLevel === level) return;
+  const canvas = element<HTMLCanvasElement>('machine-fill');
   canvas.hidden = level === 0;
   canvas.dataset.level = String(level);
-  if (lastMachineFillLevel === level || !scene?.textures.exists('pellet-stock')) return;
-  const frame = scene.textures.getFrame('pellet-stock', `stock-${level || 1}`)!;
-  canvas.width = frame.realWidth;
-  canvas.height = frame.realHeight;
-  const context = canvas.getContext('2d')!;
-  context.imageSmoothingEnabled = false;
-  if (level > 0) {
-    context.drawImage(frame.source.image as HTMLImageElement, frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight,
-      frame.x, frame.y, frame.cutWidth, frame.cutHeight);
+  if (pixel) {
+    pixelFill(pond, canvas, level);
+  } else {
+    element('machine-empty').hidden = level !== 0;
+    const brush = canvas.getContext('2d')!;
+    if (level > 0) paintMachineCloseup(brush, level);
+    else brush.clearRect(0, 0, canvas.width, canvas.height);
   }
   lastMachineFillLevel = level;
 }
@@ -110,15 +146,6 @@ try { best = Number(localStorage.getItem('feed-the-fish-best-score')) || 0; } ca
 const money = (amount: number) => amount + ' kr';
 function updateBest(): void { element('best-score').textContent = best > 0 ? 'Most kindness: ' + best + ' points' : 'A lovely place to begin'; }
 updateBest();
-
-element('species-grid').innerHTML = SPECIES.map(profile =>
-  '<article class="species-card"><img class="species-art" data-species="' + profile.id + '" alt=""><div class="species-kind">' +
-  (profile.kind === 'fish' ? 'LISTENS FOR THE SPLASH' : 'WATCHES THE THROW') +
-  '</div><h3>' + profile.name + '</h3><p>' + profile.description +
-  '</p><div class="species-traits"><span>PACE <strong>' +
-  (profile.speed < 40 ? 'Unhurried' : profile.speed > 70 ? 'Very quick' : 'Steady') +
-  '</strong></span><span>CHEW <strong>' + profile.chew + 's</strong></span></div></article>'
-).join('');
 
 function openMachine(): void {
   if (!pond?.ready || machine.open) return;
@@ -137,14 +164,41 @@ element('close-machine').addEventListener('click', closeMachine);
 element('insert-coin').addEventListener('click', () => { pond.buyPellets(); });
 machine.addEventListener('cancel', event => { if (pond.world.machine.busy) event.preventDefault(); });
 document.addEventListener('pond:ready', event => {
-  const scene = (event as CustomEvent<PondScene>).detail;
-  scene.setDebugMode(debugMode);
-  updateMachineFill(scene.world.machine.fillFraction, scene);
-  for (const profile of SPECIES) {
-    const portrait = document.querySelector<HTMLImageElement>('[data-species="' + profile.id + '"]')!;
-    portrait.src = scene.textures.getBase64(animalAtlas(profile.kind), animalFrame(profile.texture, 'e'));
+  const scene = (event as CustomEvent<PondScene | PixelScene>).detail;
+  const link = element<HTMLAnchorElement>('pond-mode');
+  if (!(scene instanceof PixelScene) && scene.renderer2d.volume) {
+    link.href = '?pond=classic';
+    link.textContent = 'Play in 2D';
+    const controls = document.createElement('div');
+    const template = element<HTMLTemplateElement>('time-controls');
+    controls.id = template.id;
+    controls.append(template.content);
+    template.replaceWith(controls);
+    const garden = scene.renderer2d.volume;
+    const study = element('paint-study');
+    study.addEventListener('click', () => {
+      garden.paintStudy = !garden.paintStudy;
+      study.setAttribute('aria-pressed',String(garden.paintStudy));
+    });
+    element('pause-button').addEventListener('click', () => scene.togglePause());
+    element('step-button').addEventListener('click', () => scene.nextFrame());
+    element('slow-button').addEventListener('click', () => {
+      scene.timeScale = scene.timeScale === 1 ? .25 : 1;
+      element('slow-button').setAttribute('aria-pressed',String(scene.timeScale !== 1));
+    });
+  } else if (mode === '3d') {
+    link.hidden = true;
+    element('mode-note').hidden = false;
   }
-  const carpPortrait = scene.textures.getBase64('fish-swimmers', animalFrame('koi', 'e'));
+  if (!pixel) {
+    paintMachineCloseup(element<HTMLCanvasElement>('machine-empty').getContext('2d')!, 0);
+    paintHand(element<HTMLCanvasElement>('collection-palm').getContext('2d')!, EMPTY_HAND_ICON, true);
+  }
+  scene.setDebugMode(debugMode);
+  updateMachineFill(scene.world.machine.fillFraction);
+  const carp = scene.world.animals.find(a => a.profile.id === 'koi')!;
+  const carpPortrait = pixel ? scene.textures.getBase64(animalAtlas(carp.profile.kind), animalFrame(carp.profile.texture, 'e'))
+    : paintPortrait(carp);
   for (const icon of document.querySelectorAll<HTMLElement>('.brand-fish')) {
     icon.style.backgroundImage = `url(${carpPortrait})`;
     icon.style.backgroundSize = 'contain';
@@ -162,20 +216,65 @@ document.addEventListener('pond:dispensed', () => {
 });
 
 element('guide-button').addEventListener('click', () => {
+  if (!pond?.ready || guide.open) return;
   pausedForGuide = !pond.world.paused;
   if (pausedForGuide) pond.togglePause();
   guide.showModal();
+  fieldGuide.open(pond);
 });
 element('close-guide').addEventListener('click', () => guide.close());
 guide.addEventListener('close', () => {
+  fieldGuide.close();
   if (pausedForGuide && pond.world.paused) pond.togglePause();
   pausedForGuide = false;
 });
 element('scatter-button').addEventListener('click', () => pond.scatter({ x: 600, y: 389 }));
-element('restart-button').addEventListener('click', () => pond.restart());
+element('restart-button').addEventListener('click', () => {
+  music?.newVisit();
+  pond.restart();
+});
+
+const fullscreen = element('fullscreen-button');
+const root = document.documentElement;
+function setFullScreen(active: boolean) {
+  root.classList.toggle('pond-fullscreen', active);
+  const label = active ? 'Exit full screen' : 'Enter full screen';
+  fullscreen.setAttribute('aria-label', label);
+  fullscreen.title = label + ' (F)';
+  element('pond').focus({ preventScroll: true });
+}
+async function toggleFullScreen() {
+  if (document.fullscreenElement === root) {
+    await document.exitFullscreen();
+  } else if (root.classList.contains('pond-fullscreen')) {
+    setFullScreen(false);
+  } else {
+    // Keep the refill dialog in the same fullscreen document as the pond.
+    // Embedded browsers and some phones only allow filling the viewport.
+    if (document.fullscreenEnabled) {
+      try { await root.requestFullscreen(); return; }
+      catch { /* Use the in-page layout below. */ }
+    }
+    setFullScreen(true);
+  }
+}
+fullscreen.addEventListener('click', toggleFullScreen);
+document.addEventListener('fullscreenchange', () => setFullScreen(document.fullscreenElement === root));
+
 document.addEventListener('keydown', event => {
   if (guide.open || machine.open || (event.target instanceof HTMLElement && event.target.closest('input,textarea,#debug-panel'))) return;
+  if (!event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey &&
+      (event.code === 'KeyF' || (event.key === 'Escape' && root.classList.contains('pond-fullscreen')))) {
+    event.preventDefault();
+    void toggleFullScreen();
+    return;
+  }
   const control = event.target instanceof HTMLElement && event.target.closest('button,a');
+  if (surface && !(pond instanceof PixelScene) && !event.altKey && !event.ctrlKey && !event.metaKey) {
+    if (event.code === 'KeyP' && !event.repeat) pond.togglePause();
+    if (event.code === 'KeyS' && !event.repeat) element('slow-button').click();
+    if (event.code === 'Period') pond.nextFrame();
+  }
   if (event.code === 'Space' && !control) { event.preventDefault(); pond.scatter(); }
 });
 document.addEventListener('visibilitychange', () => {
@@ -191,17 +290,28 @@ document.addEventListener('visibilitychange', () => {
   syncMusic();
 });
 
+async function prepareMusic(context: AudioContext) {
+  if (pixel) return new PondMusic(context);
+  const response = await fetch(pavilion);
+  if (!response.ok) throw new Error('Unable to load the pavilion instruments');
+  return new PondMusic(context, await context.decodeAudioData(await response.arrayBuffer()));
+}
+
 element('sound-button').addEventListener('click', async () => {
   soundOn = !soundOn;
   const request = ++soundRequest;
   updateSoundButton();
   if (!soundOn) { music?.setPlaying(false); return; }
-  if (soundOn) {
-    try {
-      audio ??= new AudioContext(); await audio.resume();
-      if (request !== soundRequest || !soundOn) return;
-      music ??= new PondMusic(audio); syncMusic();
-    } catch { if (request === soundRequest) { soundOn = false; updateSoundButton(); } }
+  try {
+    audio ??= new AudioContext();
+    await audio.resume();
+    if (request !== soundRequest || !soundOn) return;
+    loadingMusic ??= prepareMusic(audio);
+    music = await loadingMusic;
+    if (request === soundRequest && soundOn) syncMusic();
+  } catch {
+    if (!music) loadingMusic = undefined;
+    if (request === soundRequest) { soundOn = false; updateSoundButton(); }
   }
 });
 function syncMusic(): void { music?.setPlaying(soundOn && !document.hidden && !pond?.world.paused); }
@@ -227,7 +337,10 @@ function tone(frequency: number, duration = 0.12): void {
   oscillator.onended = () => { oscillator.disconnect(); volume.disconnect(); };
   oscillator.start(); oscillator.stop(audio.currentTime + duration);
 }
-document.addEventListener('pond:toss', () => tone(480, 0.16));
+document.addEventListener('pond:toss', () => {
+  music?.release();
+  tone(480, 0.16);
+});
 document.addEventListener('pond:coin', () => tone(1000, 0.08));
 document.addEventListener('pond:bite', event => tone((event as CustomEvent).detail === 'bird' ? 320 : 750, 0.08));
 document.addEventListener('pond:lucky', () => tone(1046, 0.22));
@@ -241,19 +354,28 @@ const phaseText: Record<VendingPhase, string> = {
 };
 document.addEventListener('pond:state', event => {
   const state = (event as CustomEvent<PondState>).detail;
+  fieldGuide.observe(pond.world);
   updateDebugMetrics(state);
   music?.setPlaying(soundOn && !state.paused && !document.hidden);
   element('food-count').textContent = String(state.handfuls);
-  const hand = element('hand-icon');
+  const hand = element<HTMLCanvasElement>('hand-icon');
   const handFrame = handIcons.update(state.handPreviewId, state.handfuls > 0, state.nextHandLucky);
-  hand.dataset.frame = String(handFrame);
-  hand.style.backgroundPosition = `${handFrame % 4 / 3 * 100}% ${Math.floor(handFrame / 4) / 3 * 100}%`;
+  if (hand.dataset.frame !== String(handFrame)) {
+    hand.dataset.frame = String(handFrame);
+    if (pixel) {
+      hand.style.backgroundPosition = `${handFrame % 4 / 3 * 100}% ${Math.floor(handFrame / 4) / 3 * 100}%`;
+    } else {
+      const brush = hand.getContext('2d')!;
+      brush.clearRect(0, 0, hand.width, hand.height);
+      paintHand(brush, handFrame);
+    }
+  }
   hand.classList.toggle('is-lucky', state.handfuls > 0 && state.nextHandLucky);
   element('food-bar').style.width = Math.min(100, state.handfuls / THROWS_PER_COIN * 100) + '%';
   element('fish-count').textContent = String(state.fish);
   element('score').textContent = String(state.score);
   element('lucky-bonus').hidden = state.luckyBonus === 0;
-  element('lucky-bonus').textContent = '✦ Lucky kindness +' + state.luckyBonus;
+  element('lucky-bonus').textContent = 'Lucky kindness +' + state.luckyBonus;
   element('money-used').textContent = money(state.moneyUsed);
   element('machine-total').textContent = money(state.moneyUsed);
   element('machine-coins').textContent = String(state.coinsUsed);
@@ -262,6 +384,12 @@ document.addEventListener('pond:state', event => {
   element('share-fill').style.width = hasMeals ? state.share * 100 + '%' : '0%';
   element<HTMLButtonElement>('scatter-button').disabled = state.paused || state.machinePhase !== 'ready' || state.handfuls === 0;
   const busy = state.machinePhase !== 'ready';
+  if (document.getElementById('pause-button')) {
+    const pause = element('pause-button');
+    const label = state.paused ? 'Resume' : 'Pause';
+    if (pause.textContent !== label) pause.textContent = label;
+    element<HTMLButtonElement>('step-button').disabled = !state.paused || busy;
+  }
   element<HTMLButtonElement>('insert-coin').disabled = busy || state.machineRestocking || state.machineStock === 0;
   for (const id of ['close-machine', 'machine-watch']) element<HTMLButtonElement>(id).disabled = busy;
   updateMachineFill(state.machineFill);
@@ -290,7 +418,5 @@ document.addEventListener('pond:state', event => {
 });
 element('coin-price').textContent = money(COIN_PRICE);
 element('serving-count').textContent = String(THROWS_PER_COIN);
-element('insert-coin').querySelector('span')!.textContent = String(COIN_PRICE);
 element('insert-coin').setAttribute('aria-label', 'Insert ' + money(COIN_PRICE) + ' coin');
-element('refill-button').querySelector('span')!.textContent = money(COIN_PRICE);
-pond = createPond();
+pond = pixel ? createPixelPond() : createPond(surface);

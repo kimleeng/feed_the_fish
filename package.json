@@ -6,17 +6,24 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
+    "build:offline": "npm run build && node scripts/export-game.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --experimental-strip-types --test --experimental-test-isolation=none tests/*.test.ts",
     "test:browser": "playwright test",
     "check:running": "node scripts/check-running-game.mjs",
     "review:art": "node scripts/review-art.mjs",
+    "review:3d": "node scripts/review-3d.mjs",
     "review:hands": "node scripts/review-hands.mjs"
   },
-  "dependencies": { "phaser": "3.90.0" },
+  "dependencies": {
+    "phaser": "3.90.0",
+    "three": "0.180.0"
+  },
   "devDependencies": {
     "@playwright/test": "1.64.0",
     "@types/node": "24.19.2",
+    "@types/three": "0.180.0",
+    "sharp": "0.35.5",
     "typescript": "7.0.2",
     "vite": "8.3.4"
   }

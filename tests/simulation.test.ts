@@ -118,6 +118,36 @@ test('a bird takes off, cruises, lands at its chosen target, then eats at the su
   assert.equal(bird.state, 'chewing');
 });
 
+test('3D birds carry airspeed into a water slide and reach food on schedule at different frame rates', () => {
+  for (const species of ['duck', 'gull', 'coot']) for (const frame of [1/30, 1/60, 1/144]) {
+    const { pond, bird, food } = birdPursuit(species, 200, waterFood());
+    pond.spatial = true;
+    pond.step(frame);
+    const { destination, origin, runUp, duration: contact } = bird.flight!;
+    const plan = bird.flight!.landing!;
+    const distance = Math.hypot(destination.x-origin.x, destination.y-origin.y);
+    const until = (time:number) => {
+      while (pond.elapsed < time - 1e-10) pond.step(Math.min(frame,time-pond.elapsed));
+    };
+    until(contact-.001);
+    const before = bird.x;
+    pond.step(.002);
+    assert.ok(bird.glide && !bird.flight && bird.moving && bird.altitude===0);
+    assert.ok(Math.abs((bird.x-before)/.002 - plan.contact) < 1);
+    assert.ok(food.x-bird.x>10 && food.amount===1);
+    const paused = JSON.stringify(bird);
+    pond.paused = true;
+    pond.step(.1);
+    assert.equal(JSON.stringify(bird),paused);
+    pond.paused = false;
+    until(runUp!.delay + .6 + distance/bird.profile.flight!.speed + 1e-6);
+    assert.ok(!bird.glide && Math.hypot(bird.x-destination.x,bird.y-destination.y)<1e-6);
+    assert.deepEqual(pond.birdSplashes.map(e=>e.phase),['takeoff','landing']);
+    pond.step(frame);
+    assert.equal(pond.birdFood,bird.profile.bite);
+  }
+});
+
 test('all birds follow a single parabolic arc with steady forward travel at different frame rates', () => {
   for (const species of ['duck', 'gull', 'coot']) for (const frame of [1 / 30, 1 / 60, 1 / 144]) {
     const { pond, bird } = birdPursuit(species, 240);
@@ -567,4 +597,27 @@ test('a bird sharing a lucky pellet leaves its bonus for the first fish to nibbl
   assert.equal(pond.bites[1].kind, 'fish'); assert.equal(pond.bites[1].bonus, LUCKY_BONUS_POINTS);
   assert.equal(pond.luckyBonus, LUCKY_BONUS_POINTS);
   assert.equal(pond.birdFood, 0.45); assert.equal(pond.fishFood, 0.3);
+});
+
+test('a diagonal landing follows the original course after a pellet disappears', () => {
+  const { pond, bird, food } = birdPursuit('duck', 200);
+  pond.spatial = true;
+  food.target = { x: 470, y: 295 };
+  bird.heading = Math.PI;
+  pond.step(.02);
+  const { origin, destination } = bird.flight!;
+  pond.food = [];
+  const dx = destination.x-origin.x, dy = destination.y-origin.y;
+  let previous = 0;
+  for (let i=0; i<80 && (bird.flight || bird.glide); i++) {
+    pond.step(.073);
+    const x = bird.x-origin.x, y = bird.y-origin.y;
+    assert.ok(Math.abs(dx*y-dy*x)<1e-6);
+    assert.ok(x>=previous-1e-6 && x<=dx+1e-6);
+    previous=x;
+  }
+  assert.ok(Math.hypot(bird.x-destination.x,bird.y-destination.y)<1e-6);
+  assert.deepEqual(pond.birdSplashes.map(e=>e.phase),['takeoff','landing']);
+  pond.step(.02);
+  assert.equal(bird.state,'roaming');
 });

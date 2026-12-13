@@ -4,11 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#f5f2e9" />
-    <meta name="description" content="A quiet pixel-art pond. Spend a little coin, collect fish pellets, and feed the fish at your own pace." />
+    <meta name="description" content="A painted summer pond in Copenhagen. Spend a little coin, collect fish pellets, and feed the fish at your own pace." />
     <title>Feed the fish · A little stillness</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232d594b'/%3E%3Cpath d='M12 22v20l14-10z' fill='%23eda16e'/%3E%3Cellipse cx='36' cy='32' rx='19' ry='13' fill='%23efc278'/%3E%3Ccircle cx='44' cy='29' r='3' fill='%232d594b'/%3E%3C/svg%3E" />
   </head>
-  <body data-assist="off">
+  <body data-pond="3d" data-assist="off">
     <div class="site-shell">
       <header class="site-header">
         <div class="brand-lockup">
@@ -31,19 +31,39 @@
             <div id="pond" role="application" aria-label="Interactive pond. Click the water or press Space to throw pellets from the dock. Click the red machine beside the dock to refill, or use the Pellet machine button." tabindex="0"></div>
             <div class="loading" id="loading"><span class="brand-fish"></span><p>Finding a quiet spot…</p></div>
             <div class="pond-hud">
-              <div class="hud-food"><span class="hud-label" data-assist-only>IN YOUR HAND</span><div><span id="hand-icon" class="food-icon" data-frame="12" aria-hidden="true"></span><strong id="food-count">0</strong><span>throws left</span></div><div class="food-track" data-assist-only><span id="food-bar" style="width:0%"></span></div></div>
+              <div class="hud-food"><span class="hud-label" data-assist-only>IN YOUR HAND</span><div><canvas id="hand-icon" class="food-icon" width="160" height="160" aria-hidden="true"></canvas><strong id="food-count">0</strong><span>throws left</span></div><div class="food-track" data-assist-only><span id="food-bar" style="width:0%"></span></div></div>
               <div class="hud-score"><span class="hud-label" data-assist-only>A LITTLE KINDNESS</span><div><strong id="score">0</strong><span>points</span></div><span class="fish-total" data-assist-only><strong id="fish-count">0</strong> different fish fed</span><span id="lucky-bonus" class="lucky-bonus" hidden></span><span id="best-score" class="best-score" data-assist-only>A lovely place to begin</span></div>
+              <button type="button" id="fullscreen-button" aria-label="Enter full screen" title="Enter full screen (F)" aria-keyshortcuts="F">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/>
+                  <path d="M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5"/>
+                </svg>
+              </button>
             </div>
             <div class="pond-location" data-assist-only><span class="live-dot"></span> A TIVOLI AFTERNOON <span class="location-weather">COPENHAGEN</span></div>
             <div class="pond-instruction" data-assist-only><span class="instruction-dot"></span><span id="instruction-text">Click the water or press Space to throw.</span><kbd>SPACE</kbd></div>
           </div>
           <div class="pond-bottom-bar">
+            <div class="playback" id="playback">
+              <a id="pond-mode" href="?pond=3d">Play in 3D</a>
+              <span id="mode-note" hidden>WebGL 2 unavailable. Playing in 2D.</span>
+              <template id="time-controls">
+                <button id="pause-button" aria-keyshortcuts="P" title="Pause or resume (P)">Pause</button>
+                <button id="slow-button" aria-keyshortcuts="S" aria-pressed="false" title="Toggle quarter speed (S)">¼ speed</button>
+                <button id="step-button" aria-keyshortcuts="." title="Advance one frame (.)" disabled>Step</button>
+                <button id="paint-study" aria-pressed="true" title="Compare the painted boy and all twelve passersby with the original 3D figures">Paint study</button>
+              </template>
+            </div>
             <div class="share-block" data-assist-only><span class="share-label">WHO GOT THE PELLETS?</span><div class="share-meter" aria-label="Share of eaten food that went to fish"><span id="share-fill"></span></div><span class="share-value"><strong id="share-value">—</strong> to the fish</span></div>
-            <div class="pond-actions"><button id="refill-button" class="small-button refill-button">Pellet machine <span>5 kr</span></button><button id="scatter-button" class="small-button" disabled>Throw pellets <span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 12 8-8M4 4h8v8"/></svg></span></button><button id="debug-button" class="small-button debug-button" aria-label="Debug mode" aria-pressed="false" aria-expanded="false" aria-controls="debug-panel">Debug</button><button id="restart-button" class="icon-button" aria-label="Begin a new visit" title="Begin a new visit">↻</button></div>
+            <div class="pond-actions"><button id="refill-button" class="small-button refill-button">Pellet machine</button><button id="scatter-button" class="small-button" disabled>Throw pellets <span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 12 8-8M4 4h8v8"/></svg></span></button><button id="debug-button" class="small-button debug-button" aria-label="Debug mode" aria-pressed="false" aria-expanded="false" aria-controls="debug-panel">Debug</button><button id="restart-button" class="icon-button" aria-label="Begin a new visit" title="Begin a new visit">↻</button></div>
           </div>
           <div class="visit-line"><p class="visit-note" id="visit-note" role="status" data-assist-only>Use the red pellet machine to fill your hand.</p><span class="spend-note">This visit <strong id="money-used">0 kr</strong></span></div>
           <section id="debug-panel" class="debug-panel" aria-labelledby="debug-title" hidden>
             <div class="debug-heading"><h2 id="debug-title">Debug mode</h2><span id="debug-clock"></span></div>
+            <div class="debug-swan">
+              <button id="call-swan" class="small-button" disabled>Call swan</button>
+              <span id="swan-status" role="status"></span>
+            </div>
             <p class="debug-note">Boost meters: gold while boosting, green when hungry, blue after a recent meal. The underwater turtle is visible.</p>
             <dl class="debug-metrics">
               <div class="debug-build"><dt>Commit</dt><dd><code id="debug-commit">__APP_COMMIT__</code><span id="debug-source-state">__APP_SOURCE_STATE__</span></dd></div>
@@ -74,15 +94,14 @@
       <div class="machine-body">
         <div id="vending-stage" class="vending-stage" data-phase="ready" aria-busy="false">
           <div class="machine-apparatus">
-          <img class="machine-picture" src="/art/machine-empty.png" alt="A red, round-globe fish-pellet machine with a chrome crank" />
-          <canvas id="machine-fill" class="machine-fill" aria-hidden="true"></canvas>
-          <span class="coin-slot" aria-hidden="true"></span>
-          <svg class="machine-handle" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="13" fill="#8c9799" stroke="#465456" stroke-width="3"/><circle cx="32" cy="32" r="8" fill="#dde3dc"/><path d="M9 28h46v9H9z" fill="#bbc4c0" stroke="#4a5552" stroke-width="2"/><path d="M9 27h46v3H9z" fill="#f2eee0"/><path d="M50 22h8v21h-8z" fill="#707f7d" stroke="#404b47" stroke-width="2"/></svg>
+          <canvas id="machine-empty" hidden class="machine-picture" role="img" aria-label="An empty red fish pellet machine with a glass globe and brass crank"></canvas>
+          <canvas id="machine-fill" class="machine-picture" role="img" aria-label="A red fish pellet machine with a glass globe and brass crank"></canvas>
+          <canvas class="machine-handle" aria-hidden="true"></canvas>
           <div class="machine-stream" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-          <span class="machine-pile" aria-hidden="true"></span>
-          <div class="collection-hand" aria-hidden="true"><img src="/art/hand.png" alt="" /><span class="collected-pellets"></span></div>
+          <canvas class="machine-pile" aria-hidden="true"></canvas>
+          <div class="collection-hand" aria-hidden="true"><canvas id="collection-palm" width="300" height="450"></canvas><canvas class="collected-pellets"></canvas></div>
           </div>
-          <button id="insert-coin" class="coin-button" aria-label="Insert 5 kr coin"><span>5</span><small>kr</small></button>
+          <button id="insert-coin" class="coin-button" aria-label="Insert 5 kr coin"><canvas aria-hidden="true"></canvas></button>
         </div>
         <div class="machine-copy">
           <h2 id="machine-title">Fish pellets</h2>
@@ -96,9 +115,24 @@
     </dialog>
     <dialog id="guide-dialog" class="guide-dialog" aria-labelledby="guide-title">
       <div class="dialog-top"><p class="eyebrow">GET TO KNOW THE NEIGHBORS</p><button id="close-guide" class="icon-button" aria-label="Close field guide">×</button></div>
-      <h2 id="guide-title">Field guide</h2>
-      <div class="species-grid" id="species-grid"></div>
+      <div class="guide-heading">
+        <h2 id="guide-title">Field guide</h2>
+        <button id="guide-rotation" class="small-button">Pause rotation</button>
+      </div>
+      <div class="species-grid" id="species-grid" tabindex="0" role="region" aria-label="Animals in your field guide"></div>
     </dialog>
+    <template id="pixel-machine">
+          <div class="machine-apparatus">
+          <img class="machine-picture" data-pixel="machine-empty.png" alt="A red, round-globe fish-pellet machine with a chrome crank" />
+          <canvas id="machine-fill" class="machine-fill" aria-hidden="true"></canvas>
+          <span class="coin-slot" aria-hidden="true"></span>
+          <svg class="machine-handle" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="13" fill="#8c9799" stroke="#465456" stroke-width="3"/><circle cx="32" cy="32" r="8" fill="#dde3dc"/><path d="M9 28h46v9H9z" fill="#bbc4c0" stroke="#4a5552" stroke-width="2"/><path d="M9 27h46v3H9z" fill="#f2eee0"/><path d="M50 22h8v21h-8z" fill="#707f7d" stroke="#404b47" stroke-width="2"/></svg>
+          <div class="machine-stream" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <span class="machine-pile" aria-hidden="true"></span>
+          <div class="collection-hand" aria-hidden="true"><img data-pixel="hand.png" alt="" /><span class="collected-pellets"></span></div>
+          </div>
+          <button id="insert-coin" class="coin-button" aria-label="Insert 5 kr coin"><span>5</span><small>kr</small></button>
+    </template>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

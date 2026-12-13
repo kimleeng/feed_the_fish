@@ -34,3 +34,14 @@ export function observerIdlePose(person: Observer, reducedMotion = false): { fra
   else if (t >= 0.16 && t < 0.9) pose.frame = `observer-${person.age}-${person.look}-idle-${gestureFrame(t)}`;
   return pose;
 }
+
+export function gesture(p: Observer, reduced: boolean) {
+  const { sin, PI } = Math;
+  const action = reduced || p.state !== 'watching' ? null : p.idle;
+  const t = action ? action.elapsed / action.duration : 0;
+  const weight = sin(t * PI) ** 2;
+  const amount = (name: NonNullable<Observer['idle']>['habit']) => action?.habit === name ? weight : 0;
+  return { point: amount('point'), stretch: amount('stretch'), adjust: amount('adjust-clothes'),
+    shift: amount('weight-shift') * p.habitSide, lean: amount('lean-watch'),
+    look: amount('look-around') * sin(2 * PI * t), t };
+}

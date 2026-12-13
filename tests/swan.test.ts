@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { PondSimulation, POND, SPECIES, inPond, type Animal, type Food } from '../src/simulation.ts';
 import { SWAN, SwanVisit } from '../src/swan.ts';
 
-function advance(pond: PondSimulation, seconds: number): void {
-  for (let t = 0; t < seconds - 1e-8; t += .05) pond.step(Math.min(.05, seconds - t));
+function advance(pond: PondSimulation, seconds: number, step = .05): void {
+  for (let t = 0; t < seconds - 1e-8; t += step) pond.step(Math.min(step, seconds - t));
 }
 function pellet(animal: Animal, id: number, amount = 1): Food {
   const point = { x: animal.x, y: animal.y };
@@ -60,6 +60,39 @@ test('the swan is absent until a real turtle bite schedules a 10–15-second del
   assert.ok(inPond(swan)); assert.equal(swan.altitude, 0);
   assert.ok(Math.hypot(swan.x - destination.x, swan.y - destination.y) < 3);
   assert.deepEqual(pond.birdSplashes.map(s => s.phase), ['landing']);
+});
+
+test('the swan cruises at 390 and eases to and from the water on either route', () => {
+  // Opposite approaches at 20 and 60 Hz. Measure motion in pond coordinates.
+  for (const [seed, step] of [[801, .05], [802, 1 / 60]]) {
+    const { pond, turtle } = quietPond(seed);
+    feedTurtle(pond, turtle);
+    const swan = waitForSwan(pond);
+    for (const [passage, ramp] of [['arrival', .5], ['departure', .56]] as const) {
+      const flight = swan.flight!;
+      assert.equal(flight.passage, passage);
+      const { origin, destination, duration } = flight;
+      const distance = Math.hypot(destination.x - origin.x, destination.y - origin.y);
+      assert.ok(Math.abs(duration - (distance / 390 + ramp / 2)) < 1e-8);
+      const arriving = passage === 'arrival';
+      const times = arriving ? [duration - ramp - .2, duration - ramp / 2, duration - .02] : [.02, ramp / 2, ramp + .2];
+      const speeds = times.map(time => {
+        advance(pond, time - flight.elapsed - .01, step);
+        const { x, y } = swan;
+        pond.step(.02);
+        return Math.hypot(swan.x - x, swan.y - y) / .02;
+      });
+      const [water, midway, cruise] = arriving ? speeds.reverse() : speeds;
+      assert.ok(water < 3 && Math.abs(midway - 195) < 1);
+      assert.ok(Math.abs(cruise - 390) < 1e-6);
+      advance(pond, duration - flight.elapsed + .001, step);
+      if (arriving) {
+        pond.swan.noticeMeal(swan.id); pond.swan.noticeMeal(swan.id);
+        pond.step(.005);
+      }
+    }
+    assert.equal(pond.swan.phase, 'away');
+  }
 });
 
 test('two actual bites finish their meals before one departure, and more food cannot hold the swan', () => {
@@ -144,4 +177,23 @@ test('the invitation and route use independent randomness, and delay endpoints s
   assert.deepEqual(invited.lastThrow, ordinary.lastThrow);
   assert.deepEqual(invited.nextThrow, ordinary.nextThrow);
   assert.deepEqual(invited.food, ordinary.food);
+});
+
+test('a debug call can skip a pending wait and cannot queue another swan', () => {
+  const { pond, turtle } = quietPond();
+  feedTurtle(pond, turtle);
+  pond.paused = true;
+  pond.swan.invite(pond.elapsed);
+  advance(pond, 1);
+  assert.equal(pond.swan.phase, 'waiting');
+  pond.paused = false;
+  pond.step(.05);
+  assert.equal(pond.swan.phase, 'arriving');
+  const swan = pond.animals.find(a => a.profile === SWAN)!;
+  pond.swan.invite(pond.elapsed);
+  advance(pond, 16);
+  assert.equal(pond.swan.phase, 'visiting');
+  assert.equal(pond.swan.animalId, swan.id);
+  assert.equal(pond.swan.arrivesAt, null);
+  assert.equal(pond.animals.filter(a => a.profile === SWAN).length, 1);
 });

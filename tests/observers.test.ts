@@ -62,6 +62,27 @@ test('walking review immediately shows originals in both directions and repeats 
   assert.deepEqual(crowd.people.map(person => [person.x, person.y, person.stride]), frozen);
 });
 
+test('3D walkers cover 80% of their previous distance per second while watchers keep real time', () => {
+  const crowd = new ObserverCrowd(42);
+  crowd.openPromenade();
+  const previousSpeeds = [38 * 2.08, 44 * 1.795, 38 * 2.08, 32 * 1.65];
+  const walkers = [...crowd.people];
+  for (const p of walkers) {
+    p.state = 'walking';
+    p.stop = null;
+  }
+  const watcher = { ...walkers[0], id: 100, state: 'watching' as const };
+  crowd.people.push(watcher);
+  for (let frame = 0; frame < 60; frame++) crowd.step(1 / 60, true);
+  const starts = walkers.map(p => p.x);
+  for (let frame = 0; frame < 60; frame++) crowd.step(1 / 60, true);
+  walkers.forEach((p, i) => {
+    const distance = (p.x - starts[i]) * p.direction;
+    assert.ok(Math.abs(distance - previousSpeeds[i] * 0.8) < 1e-6);
+  });
+  assert.ok(Math.abs(watcher.watchRemaining - (watcher.watchDuration - 2)) < 1e-6);
+});
+
 test('larger visitors take longer steps and complete drawings follow distance traveled', () => {
   const crowd = new ObserverCrowd(12);
   const adult = crowd.people.find(person => person.age === 'adult')!;
@@ -183,6 +204,26 @@ test('visitors brake before watching, plant their feet, and build up speed again
   }
 });
 
+test('a late invitation leaves room to curve toward the rail without a sideways jump', () => {
+  for (const direction of [-1, 1]) {
+    const crowd = new ObserverCrowd(10);
+    const person = crowd.people[0];
+    const near = direction === 1 ? WATCH_SPOTS.at(-2)! : WATCH_SPOTS[1];
+    Object.assign(person, { age: 'adult', direction, lane: 784, x: near.x - direction * 52,
+      speed: 40, velocity: 40, state: 'walking', stop: null, hasWatched: false, interest: 1, stopRoll: .705 });
+    crowd.people = [person];
+    crowd.step(1 / 60);
+    crowd.noticeThrow();
+    assert.equal(person.state, 'approaching');
+    for (let frame = 0; frame < 7 * 60 && person.state === 'approaching'; frame++) {
+      const { x, y } = person;
+      crowd.step(1 / 60);
+      assert.ok(Math.abs(person.y - y) <= (person.x - x) * direction + 1e-8);
+    }
+    assert.equal(person.state, 'watching');
+  }
+});
+
 test('interest fades after each observer’s five-to-ten-second threshold and throwing resets that quiet period', () => {
   const crowd = new ObserverCrowd(12);
   const watcher = quietWatcher(crowd);
@@ -269,12 +310,15 @@ test('both fish and bird bites raise interest by the amount actually eaten', () 
   }
 });
 
-test('a visit opens with two to four visitors, including an adult and a kid', () => {
-  for (let seed = 0; seed < 50; seed++) {
+test('a visit opens with two to four spaced visitors, including an adult and a kid', () => {
+  for (let seed = 0; seed < 200; seed++) {
     const crowd = new ObserverCrowd(seed);
     assert.ok(crowd.people.length >= 2 && crowd.people.length <= 4);
     assert.ok(crowd.people.some(person => person.age === 'adult'));
     assert.ok(crowd.people.some(person => person.age === 'kid'));
+    for (const a of crowd.people) for (const b of crowd.people) {
+      if (a.id < b.id) assert.ok(Math.abs(a.x - b.x) >= 60, `Overlapping visitors at seed ${seed}`);
+    }
     assert.deepEqual(crowd.people, new ObserverCrowd(seed).people);
   }
 });
@@ -319,7 +363,10 @@ test('visitors cross dry paving, stop at distinct places, watch, and leave the g
     const occupied = crowd.people.filter(person => person.stop).map(person => person.stop);
     assert.equal(new Set(occupied).size, occupied.length, 'Watching places must not overlap');
     for (const person of crowd.people) {
+      assert.ok(!crowd.people.some(other => other.direction !== person.direction && other.lane === person.lane),
+        'Opposing traffic has distinct lanes');
       assert.equal(inPond(person), false, 'Feet stay on the garden path');
+      if (person.x >= 28 && person.x <= 217) assert.ok(person.y > 755, 'Feet clear the bench');
       directions.add(person.direction); states.add(person.state);
       if (person.state === 'watching') {
         assert.ok(WATCH_SPOTS.includes(person.stop!));

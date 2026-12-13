@@ -13,7 +13,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 1340 } });
   page.on('pageerror', error => console.error(error));
   await page.addInitScript(() => document.addEventListener('pond:ready', event => window.pondReview = event.detail));
-  await page.goto(process.argv[2] || 'http://127.0.0.1:5173');
+  await page.goto(process.argv[2] || 'http://127.0.0.1:5173/?pond=classic');
   await page.locator('#loading').waitFor({ state: 'hidden' });
   if (await page.locator('#machine-dialog').isVisible()) await page.locator('#machine-watch').click();
   const sheets = await page.evaluate(visitors => {
