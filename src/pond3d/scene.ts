@@ -7,8 +7,6 @@ import { clamp, Swimming, TILT, UP } from './movement.ts';
 import { Water, ripples, shadow } from './water.ts';
 import { toddler } from './boy.ts';
 import { promenadeFigure } from './promenade.ts';
-import { visitor } from './visitors.ts';
-import { Tailor } from './tailor.ts';
 import type { Motion } from '../motion.ts';
 import { drawDispenser } from '../dispenser.ts';
 import { drawEmployee } from '../keeper.ts';
@@ -16,7 +14,6 @@ import { MACHINE_POSITION } from '../restocking.ts';
 import { THROW_MOTIONS } from '../throws.ts';
 
 export class Garden3D {
-  paintStudy = true;
   private renderer: THREE.WebGLRenderer;
   private camera = new THREE.OrthographicCamera(-600,600,400,-400,.1,4800);
   private swimming = new Swimming();
@@ -24,7 +21,6 @@ export class Garden3D {
   private flock: Loom;
   private surface: Loom;
   private people: Loom;
-  private tailor: Tailor;
   private stand = document.createElement('canvas');
   private staff = document.createElement('canvas');
   private stock = '';
@@ -43,7 +39,6 @@ export class Garden3D {
     this.fish = new Loom(art,-10000,false,true);
     this.flock = new Loom(art,0);
     this.people = new Loom(art,-10000,false,false,.35);
-    this.tailor = new Tailor(art);
     this.stand.width = this.staff.width = 400;
     this.stand.height = this.staff.height = 480;
     this.surface = new Loom(art,-10000,true);
@@ -97,7 +92,7 @@ export class Garden3D {
   paint(overlay: HTMLCanvasElement, w: PondSimulation, still: boolean, debug: boolean, motion: Motion) {
     const { camera, renderer, fish, flock, surface, people } = this;
     const width = overlay.width;
-    const frozen = w.paused ? [w.elapsed,w.machine.fillFraction,width,still,debug,this.paintStudy].join('/') : '';
+    const frozen = w.paused ? [w.elapsed,w.machine.fillFraction,width,still,debug].join('/') : '';
     if (frozen && frozen === this.frozen && !renderer.getContext().isContextLost()) return this.palm;
     this.frozen = frozen;
     if (renderer.domElement.width !== width) renderer.setSize(width,overlay.height,false);
@@ -115,10 +110,9 @@ export class Garden3D {
         if (rise) ripples(surface,a,pose,time,rise);
       }
     }
-    this.palm = toddler(people,surface,this.tailor,w,time,this.ready,this.paintStudy);
+    this.palm = toddler(people,surface,w,time,this.ready);
     for (const p of w.crowd.people) {
-      if (this.paintStudy) promenadeFigure(people,surface,p,time,still,this.releases);
-      else visitor(people,surface,this.tailor,p,motion.visitorYaw(p),time,still);
+      promenadeFigure(people,surface,p,time,still,this.releases);
     }
     this.props(w,motion,still);
     fish.commit(); flock.commit(); surface.commit(); people.commit();

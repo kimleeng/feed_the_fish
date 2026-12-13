@@ -7,7 +7,6 @@ import { paintedHeight } from '../src/pond3d/cel.ts';
 import { PondSimulation } from '../src/simulation.ts';
 import { THROW_MOTIONS } from '../src/throws.ts';
 import { Loom } from '../src/pond3d/mesh.ts';
-import { Tailor } from '../src/pond3d/tailor.ts';
 import { promenadePlates, promenadeFigure, promenadeFrame } from '../src/pond3d/promenade.ts';
 import { toddler } from '../src/pond3d/boy.ts';
 import { feederHeight, feederPose } from '../src/pond3d/feeder-poses.ts';
@@ -134,7 +133,7 @@ test('the painted boy holds whole poses, with the right hand opening at each act
     const pose = (t:number) => {
       w.elapsed = t;
       const m = new Probe();
-      const hand = toddler(m,new Probe(),new Tailor(noCanvas),w,t,1,true);
+      const hand = toddler(m,new Probe(),w,t,1);
       return {hand,points:m.points};
     };
     assert.notEqual(feederPose(action,start,1,start),feederPose(null,start,1,start));

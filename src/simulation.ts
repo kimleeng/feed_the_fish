@@ -119,6 +119,7 @@ export function flightPosition(food: Food, time = food.flightTime): Point & { he
 
 export class PondSimulation {
   spatial = false;
+  paintedFeeder = false;
   readonly wind: WindSimulation;
   readonly swan: SwanVisit;
   crowd: ObserverCrowd;
@@ -241,8 +242,9 @@ export class PondSimulation {
     const motion = THROW_MOTIONS[plan.animation];
     const queued = this.throwQueue.at(-1);
     const facing: ThrowFacing = point.x === DOCK_POSITION.x ? queued?.facing ?? this.throwFacing : point.x < DOCK_POSITION.x ? -1 : 1;
-    const origin = this.spatial ? release(plan.animation) : releaseOrigin(plan.animation, facing);
-    const height = this.spatial ? DOCK_POSITION.y - origin.y : releaseHeight(plan.animation);
+    const painted = this.spatial || this.paintedFeeder;
+    const origin = painted ? release(plan.animation) : releaseOrigin(plan.animation, facing);
+    const height = painted ? DOCK_POSITION.y - origin.y : releaseHeight(plan.animation);
     const startedAt = queued ? Math.max(this.elapsed, queued.startedAt + THROW_MOTIONS[queued.animation].duration) : this.elapsed;
     const action = { ...plan, id: this.nextThrowId++, startedAt, facing };
     this.throwQueue.push(action);

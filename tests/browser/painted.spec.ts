@@ -10,7 +10,7 @@ test.use({ launchOptions: { executablePath:process.env.CHROMIUM_EXECUTABLE_PATH 
 
 test.describe('Painted pond',()=>{
   for (const width of [1440,390]) {
-    test('WebGL landing, time controls and a playable throw at '+width+'px', async ({page},info)=>{
+    test('WebGL landing, clean controls and a playable throw at '+width+'px', async ({page},info)=>{
       test.setTimeout(80000);
       const errors: string[] = [];
       page.on('pageerror', e=>errors.push(e.message));
@@ -41,36 +41,32 @@ test.describe('Painted pond',()=>{
           rgb:pixel[0]+pixel[1]+pixel[2], fed:world.eatenFood };
       },frames);
       expect((await run(21)).swan).toBe('away');
+      const assist = page.locator('#assist-button');
+      await expect(page.locator('#slow-button, #step-button, #paint-study')).toHaveCount(0);
+      await expect(page.locator('#debug-button')).toBeHidden();
+      await expect(page.locator('#pond-mode')).toBeHidden();
+      expect(await page.evaluate(() => window.paintedGarden.textures.getTextureKeys()
+        .filter(name => /^(child$|heads-|visitors-)/.test(name)))).toEqual([]);
+      await assist.click();
+      await expect(page.locator('#pond-mode')).toBeVisible();
       await page.locator('#debug-button').click();
       const call = page.getByRole('button', {name:'Call swan'});
       await call.click();
       await expect(call).toBeDisabled();
-      await page.locator('#debug-button').click();
+      await assist.click();
+      await expect(page.locator('#debug-panel')).toBeHidden();
+      expect(await page.evaluate(() => window.paintedGarden.debugMode)).toBe(false);
       const air = await run(76);
       expect(air.enabled).toBe(true);
       expect(air.rgb).toBeGreaterThan(110);
       expect(air.swan).toBe('arriving');
       await page.keyboard.press('p');
       expect((await run(30)).t).toBe(air.t);
-      const study = page.getByRole('button',{name:'Paint study'});
-      await expect(study).toHaveAttribute('aria-pressed','true');
-      const paused = await page.locator('#pond').screenshot();
-      await study.click();
-      await expect(study).toHaveAttribute('aria-pressed','false');
+      await page.keyboard.press('.');
       expect((await run(1)).t).toBe(air.t);
-      expect((await page.locator('#pond').screenshot()).equals(paused)).toBe(false);
-      await study.click();
-      expect((await run(1)).t).toBe(air.t);
-      expect((await page.locator('#pond').screenshot()).equals(paused)).toBe(true);
-      await page.locator('#step-button').click();
-      const step = await run(1);
-      expect(step.paused).toBe(true);
-      expect(step.t-air.t).toBeCloseTo(1/60);
       await page.keyboard.press('s');
       await page.keyboard.press('p');
-      const slow = await run(60);
-      expect(slow.t-step.t).toBeCloseTo(.25);
-      await page.keyboard.press('s');
+      expect((await run(60)).t-air.t).toBeCloseTo(1);
       expect((await run(60)).swan).toBe('visiting');
       await page.screenshot({path:info.outputPath('landing.png'),fullPage:true});
       await page.locator('#refill-button').click();
@@ -119,6 +115,7 @@ test('the default 3D pond switches to the pixel swan pond and back',async ({page
   }));
   await page.goto('/');
   await expect(page.locator('#pond .painted-garden')).toBeAttached({timeout:20000});
+  await page.locator('#assist-button').click();
   await page.getByRole('link',{name:'Play in 2D'}).click({timeout:20000});
   await expect(page.locator('#loading')).toBeHidden({timeout:25000});
   const result = await page.evaluate(()=>{

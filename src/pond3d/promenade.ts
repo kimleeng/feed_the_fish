@@ -5,7 +5,7 @@ import type { Loom } from './mesh.ts';
 import { smooth } from './movement.ts';
 import { registration } from './registration.ts';
 import { noticeThrow } from './sunday.ts';
-import { sunflower } from './sunflower.ts';
+import { sunflowerCels, sunflowerFrame } from './sunflower.ts';
 
 type Design = keyof typeof registration;
 function visitorPlate(name: Design, stride: number, gesture: number[], look: number[]) {
@@ -107,9 +107,16 @@ export function promenadeFrame(p: Observer, still: boolean, notice = 0) {
   return hold(i+(second ? 4 : 0),offset);
 }
 
-export function promenadeFigure(m: Loom, ground: Loom, p: Observer, time: number, still: boolean, releases: readonly number[]) {
-  if (p.age==='adult' && p.look===5) return sunflower(m,ground,p,time,still,releases);
-  const attention = still ? 0 : noticeThrow(p,time,releases);
+export function visitorPose(p: Observer, still: boolean, attention = 0) {
+  if (p.age==='adult' && p.look===5) {
+    const {pose,offset} = sunflowerFrame(p,still,attention);
+    return {cel:sunflowerCels[pose],offset};
+  }
   const {index,offset} = promenadeFrame(p,still,attention);
-  drawCel(m,ground,p,promenadePlates[p.age][p.look].cells[index],offset);
+  return {cel:promenadePlates[p.age][p.look].cells[index],offset};
+}
+
+export function promenadeFigure(m: Loom, ground: Loom, p: Observer, time: number, still: boolean, releases: readonly number[]) {
+  const {cel,offset} = visitorPose(p,still,still ? 0 : noticeThrow(p,time,releases));
+  drawCel(m,ground,p,cel,offset);
 }

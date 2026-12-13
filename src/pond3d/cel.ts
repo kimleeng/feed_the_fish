@@ -8,7 +8,7 @@ import { shadow } from './water.ts';
 export const paintedHeight = (p: Observer) => observerHeight(p) * 1.14;
 export type Contact = readonly [x: number, y: number, weight: number];
 
-interface Cel {
+export interface Cel {
   plate: string;
   width: number;
   height: number;

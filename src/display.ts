@@ -1,9 +1,20 @@
 import Phaser from 'phaser';
 
 // The simulation, sprite anchors and hit targets always use pond coordinates.
-// ENVELOP can crop the sides on phones, so account for both viewport dimensions.
+const rotated = matchMedia('(pointer: coarse) and (max-width: 540px) and (orientation: portrait)');
 export function configureDisplay(scene: Phaser.Scene): void {
   const parent = scene.game.canvas.parentElement!;
+  // Phaser expects page axes to match canvas axes. Undo the portrait
+  // quarter-turn before Phaser hit-tests sprites or projects into the pond.
+  const input = scene.game.input;
+  const transform = input.transformPointer;
+  input.transformPointer = function(pointer, x, y, move) {
+    if (!rotated.matches) return transform.call(this, pointer, x, y, move);
+    const rect = scene.game.canvas.getBoundingClientRect();
+    pointer.prevPosition.copy(pointer.position);
+    pointer.position.set((y - window.scrollY - rect.top) * scene.scale.width / rect.height,
+      (rect.right - x + window.scrollX) * scene.scale.height / rect.width);
+  };
   const resize = () => {
     const density = Math.max(parent.clientWidth / 1200, parent.clientHeight / 800) * window.devicePixelRatio;
     // Quarter steps avoid reallocating the canvas on every resize event.
@@ -20,6 +31,7 @@ export function configureDisplay(scene: Phaser.Scene): void {
   observer.observe(parent);
   window.addEventListener('resize', resize);
   scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+    input.transformPointer = transform;
     observer.disconnect();
     window.removeEventListener('resize', resize);
   });

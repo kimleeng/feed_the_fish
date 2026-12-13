@@ -47,6 +47,7 @@ for (const viewport of [{ width: 1440, height: 960 }, { width: 390, height: 844 
   test(`debug boost meters show chase energy at ${viewport.width}px and a new visit resets feeding history`, async ({ page }, testInfo) => {
     await page.setViewportSize(viewport);
     await arrive(page);
+    await page.locator('#assist-button').click();
     await page.getByRole('button', { name: 'Debug mode', exact: true }).click();
     const result = await page.evaluate(() => {
       const scene = (window as InspectedWindow).inspectedPond;

@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { PondSimulation } from '../src/simulation.ts';
 import { pathY } from '../src/observers.ts';
-import { sunflower, sunflowerCels, sunflowerFrame } from '../src/pond3d/sunflower.ts';
+import { promenadeFigure } from '../src/pond3d/promenade.ts';
+import { sunflowerCels, sunflowerFrame } from '../src/pond3d/sunflower.ts';
 import { Loom } from '../src/pond3d/mesh.ts';
 
 function opening() {
@@ -85,7 +86,7 @@ test('every exposure stays on its plate with two contact shadows and one intact 
   const art=()=>({} as HTMLImageElement);
   const people=new Loom(art),ground=new Loom(art,-10000,true);
   ground.use('summer-pond',1200,800);
-  sunflower(people,ground,lady,0,false,[]);
+  promenadeFigure(people,ground,lady,0,false,[]);
   people.commit(); ground.commit();
   assert.equal(people.scene.children.length,1);
   const figure = people.scene.children[0] as import('three').Mesh;

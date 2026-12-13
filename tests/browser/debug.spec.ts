@@ -13,6 +13,7 @@ async function arrive(page: Page): Promise<void> {
   }));
   await page.goto('/?pond=painted');
   await expect(page.locator('#loading')).toBeHidden();
+  await page.locator('#assist-button').click();
 }
 
 async function visibility(page: Page) {
@@ -124,7 +125,12 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
     });
     await expect(fishRow.locator('td').nth(3)).toHaveText('92% · active');
     await expect(page.locator('#debug-clock')).toHaveText('Paused · 0.2s');
-    await page.getByRole('button', { name: 'Assist mode', exact: true }).click();
+    const assist = page.locator('#assist-button');
+    await assist.click();
+    await expect(debug).toBeHidden();
+    await expect(page.locator('#debug-panel')).toBeHidden();
+    expect(await visibility(page)).toEqual({ debug: false, turtle: false, meters: false });
+    await assist.click();
     await expect(page.locator('#debug-panel')).toBeVisible();
     await debug.click();
     await expect(debug).toHaveAttribute('aria-pressed', 'false');

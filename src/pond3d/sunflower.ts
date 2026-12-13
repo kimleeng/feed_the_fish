@@ -1,9 +1,7 @@
 import { walkingCycleDistance } from '../observer-art.ts';
 import type { Observer } from '../observers.ts';
 import { gesture } from '../observer-idles.ts';
-import type { Loom } from './mesh.ts';
-import { noticeThrow } from './sunday.ts';
-import { drawCel, paintedHeight, type Contact } from './cel.ts';
+import { paintedHeight, type Contact } from './cel.ts';
 
 // Both plates are 1536 × 1024. Keep the entire painting on a single plane.
 // The pins below are in source pixels: waist axis, ground level and boot contacts.
@@ -99,10 +97,4 @@ export function sunflowerFrame(p: Observer, still: boolean, notice = 0) {
     start = end;
   }
   return hold('land');
-}
-
-export function sunflower(m: Loom, ground: Loom, p: Observer, time: number, still: boolean, releases: readonly number[]) {
-  const notice = still ? 0 : noticeThrow(p,time,releases);
-  const {pose,offset} = sunflowerFrame(p,still,notice);
-  drawCel(m,ground,p,sunflowerCels[pose],offset);
 }

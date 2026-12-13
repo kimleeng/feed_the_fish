@@ -13,15 +13,16 @@ test('high density pond keeps its aim and machine aligned through resizing', asy
   await page.goto('/?pond=painted');
   await expect(page.locator('#loading')).toBeHidden();
   const canvas = page.locator('#pond canvas');
-  for (const [width, height, expectedWidth] of [[1440, 1000, 2400], [390, 844, 1200], [1440, 1000, 2400]]) {
+  for (const [width, height, expectedWidth] of [[1440, 1000, 2400], [390, 844, 1200], [844, 390, 1200], [1440, 1000, 2400]]) {
     await page.setViewportSize({ width, height });
     await expect(canvas).toHaveAttribute('width', String(expectedWidth));
     await expect(canvas).toHaveAttribute('height', String(expectedWidth * 2 / 3));
     const box = (await canvas.boundingBox())!;
     const parent = (await page.locator('#pond').boundingBox())!;
     expect(box.height).toBeCloseTo(parent.height, 0);
-    expect(box.width).toBeCloseTo(Math.max(parent.width, parent.height * 1.5), 0);
-    const tap = (x: number, y: number) => page.touchscreen.tap(box.x + x / 1200 * box.width, box.y + y / 800 * box.height);
+    expect(box.width).toBeCloseTo(parent.width, 0);
+    const tap = (x: number, y: number) => page.touchscreen.tap(box.x + (width < height ? 1 - y / 800 : x / 1200) * box.width,
+      box.y + (width < height ? x / 1200 : y / 800) * box.height);
     await tap(365, 640);
     await expect(page.locator('#machine-dialog')).toBeVisible();
     await page.locator('#machine-watch').click();

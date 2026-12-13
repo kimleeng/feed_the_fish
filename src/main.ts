@@ -30,6 +30,7 @@ let pond: PondScene | PixelScene;
 let pausedForGuide = false;
 let pausedForVisibility = false;
 let assistMode = false;
+let debugPreference = false;
 let debugMode = false;
 const debugRows = new Map<number, HTMLTableRowElement>();
 let best = 0;
@@ -46,29 +47,29 @@ try { assistMode = localStorage.getItem('feed-the-fish-assist') === 'on'; } catc
 function updateAssistMode(): void {
   document.body.dataset.assist = assistMode ? 'on' : 'off';
   element('assist-button').setAttribute('aria-pressed', String(assistMode));
-  // Revealing the introduction moves the canvas without resizing the window.
-  if (pond?.ready) pond.scale.updateBounds();
+  updateDebugMode();
 }
-updateAssistMode();
 element('assist-button').addEventListener('click', () => {
   assistMode = !assistMode;
   updateAssistMode();
   try { localStorage.setItem('feed-the-fish-assist', assistMode ? 'on' : 'off'); } catch { /* Storage is optional. */ }
 });
 
-try { debugMode = localStorage.getItem('feed-the-fish-debug') === 'on'; } catch { /* Storage is optional. */ }
+try { debugPreference = localStorage.getItem('feed-the-fish-debug') === 'on'; } catch { /* Storage is optional. */ }
 function updateDebugMode(): void {
+  debugMode = assistMode && debugPreference;
   const button = element('debug-button');
   button.setAttribute('aria-pressed', String(debugMode));
   button.setAttribute('aria-expanded', String(debugMode));
   element('debug-panel').hidden = !debugMode;
   if (pond?.ready) { pond.setDebugMode(debugMode); pond.scale.updateBounds(); }
 }
-updateDebugMode();
+updateAssistMode();
 element('debug-button').addEventListener('click', () => {
-  debugMode = !debugMode;
+  if (!assistMode) return;
+  debugPreference = !debugPreference;
   updateDebugMode();
-  try { localStorage.setItem('feed-the-fish-debug', debugMode ? 'on' : 'off'); } catch { /* Storage is optional. */ }
+  try { localStorage.setItem('feed-the-fish-debug', debugPreference ? 'on' : 'off'); } catch { /* Storage is optional. */ }
 });
 
 function updateSwanControl() {
@@ -169,24 +170,12 @@ document.addEventListener('pond:ready', event => {
   if (!(scene instanceof PixelScene) && scene.renderer2d.volume) {
     link.href = '?pond=classic';
     link.textContent = 'Play in 2D';
-    const controls = document.createElement('div');
     const template = element<HTMLTemplateElement>('time-controls');
-    controls.id = template.id;
-    controls.append(template.content);
-    template.replaceWith(controls);
-    const garden = scene.renderer2d.volume;
-    const study = element('paint-study');
-    study.addEventListener('click', () => {
-      garden.paintStudy = !garden.paintStudy;
-      study.setAttribute('aria-pressed',String(garden.paintStudy));
-    });
+    template.replaceWith(template.content);
     element('pause-button').addEventListener('click', () => scene.togglePause());
-    element('step-button').addEventListener('click', () => scene.nextFrame());
-    element('slow-button').addEventListener('click', () => {
-      scene.timeScale = scene.timeScale === 1 ? .25 : 1;
-      element('slow-button').setAttribute('aria-pressed',String(scene.timeScale !== 1));
-    });
-  } else if (mode === '3d') {
+  } else if (mode !== '3d') {
+    link.removeAttribute('data-assist-only');
+  } else {
     link.hidden = true;
     element('mode-note').hidden = false;
   }
@@ -238,6 +227,12 @@ const fullscreen = element('fullscreen-button');
 const root = document.documentElement;
 function setFullScreen(active: boolean) {
   root.classList.toggle('pond-fullscreen', active);
+  if (active && document.fullscreenElement && matchMedia('(pointer: coarse)').matches &&
+      Math.min(innerWidth, innerHeight) <= 540) {
+    // When native locking is unavailable the phone layout handles rotation.
+    const orientation = screen.orientation as ScreenOrientation & { lock?: (mode: 'landscape') => Promise<void> };
+    void orientation?.lock?.('landscape').catch(() => {});
+  }
   const label = active ? 'Exit full screen' : 'Enter full screen';
   fullscreen.setAttribute('aria-label', label);
   fullscreen.title = label + ' (F)';
@@ -272,8 +267,6 @@ document.addEventListener('keydown', event => {
   const control = event.target instanceof HTMLElement && event.target.closest('button,a');
   if (surface && !(pond instanceof PixelScene) && !event.altKey && !event.ctrlKey && !event.metaKey) {
     if (event.code === 'KeyP' && !event.repeat) pond.togglePause();
-    if (event.code === 'KeyS' && !event.repeat) element('slow-button').click();
-    if (event.code === 'Period') pond.nextFrame();
   }
   if (event.code === 'Space' && !control) { event.preventDefault(); pond.scatter(); }
 });
@@ -388,7 +381,6 @@ document.addEventListener('pond:state', event => {
     const pause = element('pause-button');
     const label = state.paused ? 'Resume' : 'Pause';
     if (pause.textContent !== label) pause.textContent = label;
-    element<HTMLButtonElement>('step-button').disabled = !state.paused || busy;
   }
   element<HTMLButtonElement>('insert-coin').disabled = busy || state.machineRestocking || state.machineStock === 0;
   for (const id of ['close-machine', 'machine-watch']) element<HTMLButtonElement>(id).disabled = busy;

@@ -25,8 +25,15 @@ export default defineConfig({
       const files = new Set([...pixelImages, ...pixelSingles].map(name => name + '.png'));
       for (const name of [...Object.values(pixelAtlases), ...pixelSingles]) {
         const file = name + '.json';
-        files.add(file);
-        for (const page of JSON.parse(read(file).toString()).textures ?? []) files.add(page.image);
+        const atlas = JSON.parse(read(file).toString());
+        // The classic game walks using people-walking. Keep its separate
+        // watch and refill frames, including the employee's sizing reference.
+        if (name === 'garden-observers-animation' || name === 'garden-employee-animation') {
+          atlas.textures = atlas.textures.filter((page: { frames: { filename: string }[] }) =>
+            page.frames.some(({ filename }) => !filename.includes('walk-') || filename === 'walk-0'));
+        }
+        this.emitFile({ type: 'asset', fileName: 'art/' + file, source: JSON.stringify(atlas) });
+        for (const page of atlas.textures ?? []) files.add(page.image);
       }
       for (const file of files) this.emitFile({ type: 'asset', fileName: 'art/' + file, source: read(file) });
     },

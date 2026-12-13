@@ -34,6 +34,7 @@ for (const [mode, phone] of [['3d', false], ['3d', true], ['classic', true]] as 
     await expect(page.locator('#loading')).toBeHidden({timeout: 30000});
     const pond = page.locator('#pond');
     const before = (await pond.boundingBox())!;
+    if (phone) expect(before.height / before.width).toBeCloseTo(1.5, 2);
     const expand = page.getByRole('button', { name: 'Enter full screen' });
     const restore = page.getByRole('button', { name: 'Exit full screen' });
     await draw(page, 8);
@@ -49,7 +50,8 @@ for (const [mode, phone] of [['3d', false], ['3d', true], ['classic', true]] as 
     expect(full.width).toBeGreaterThan(before.width);
     const canvas = (await page.locator('#pond canvas:not(.painted-garden)').boundingBox())!;
     const click = (x: number, y: number) => {
-      const px = canvas.x + x * canvas.width / 1200, py = canvas.y + y * canvas.height / 800;
+      const px = canvas.x + (phone ? 1 - y / 800 : x / 1200) * canvas.width;
+      const py = canvas.y + (phone ? x / 1200 : y / 800) * canvas.height;
       return phone ? page.touchscreen.tap(px, py) : page.mouse.click(px, py);
     };
     await click(mode === 'classic' ? 410 : 365, 670);

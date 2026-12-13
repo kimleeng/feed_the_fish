@@ -6,9 +6,9 @@ To play the latest local version, run `npm run build:offline` after installing t
 
 For the earlier music release, sign in to GitHub and [download the game ZIP](https://github.com/kimleeng/feed_the_fish/actions/runs/49087423103/artifacts/16664634039). Extract it and open `Feed-the-Fish-3D.html` in a browser. The file contains both games, their artwork and the music. Select **Sound on** and throw a few handfuls in quick succession to hear the waltz speed up. **Play in 2D** below the pond opens the original pixel-art version. **Play in 3D** returns to the painted garden. Switching starts a fresh visit. The [playtest downloads](https://github.com/kimleeng/feed_the_fish/actions/runs/49087423103) include both ponds and their field guides, a full-speed visit, the swan landing in slow motion and a close-up of the walkers. GitHub keeps these downloads until 13 March 2027. The offline build command below recreates the game at any time.
 
-The `main` and `codex/painted-pond-3d` branches open in 3D. Choose **Play in 2D** below the pond for the classic game. The `pixel-art` branch preserves the original standalone pixel game with the swan at commit `5d84c17`.
+The `main` and `codex/painted-pond-3d` branches open in 3D. Enable **Assist mode** and choose **Play in 2D** below the pond for the classic game. The `pixel-art` branch preserves the original standalone pixel game with the swan at commit `5d84c17`.
 
-Both versions start without a swan. Feed the turtle to invite it, or open **Debug** and select **Call swan** to see it fly in immediately. Calling during the usual wait brings the visit forward. If the pond is paused, the flight starts when you resume. After two meals the swan flies away.
+Both versions start without a swan. Feed the turtle to invite it, or enable **Assist mode**, open **Debug** and select **Call swan** to see it fly in immediately. Calling during the usual wait brings the visit forward. If the pond is paused, the flight starts when you resume. After two meals the swan flies away.
 
 Turn on **Assist mode** and open the **Field guide** to see the six familiar species. The musk turtle joins the guide when it eats for the first time. The mute swan joins when it flies into view, including on a debug call. Viewing the hidden turtle in Debug leaves its discovery for the first meal. The guide remembers both discoveries in this browser across visits and modes when local storage is available.
 
@@ -16,18 +16,14 @@ The pond pauses while the guide is open. The 3D animals turn slowly using the sa
 
 Click the red pellet machine, insert a pretend coin and click the water where you want the pellets to land. In 3D the boy holds the sack in his left hand and releases the pellets from his right. For targets to his left, he follows through across his chest.
 
-**Paint study** starts on in 3D. It changes the boy and all twelve passersby. Pause as the boy throws or the walkers go by and switch it off and on to compare the same instant. The walkers look ahead until they stop to watch the pond.
-
 | Control | Action |
 | --- | --- |
 | **F** or the button beside the score | Toggle full screen in either game |
 | **Esc** | Exit full screen |
 | **P** | Pause or resume |
-| **S** | Switch between full speed and quarter speed |
-| **.** | Step forward by 1/60 of a second while paused |
 | **Space** | Throw toward the last point on the pond |
 
-In full screen, tap the machine beside the dock to refill. If the browser blocks full screen, the pond expands within the current tab. A landscape screen gives the widest view of the garden.
+In full screen, tap the machine beside the dock to refill. If the browser blocks full screen, the pond expands within the current tab. On touch phones with a short side of 540 CSS pixels or less, the game uses a landscape layout. When the browser stays in portrait, the page rotates the pond, controls and dialogs together. Turn the phone sideways to play.
 
 The 3D mode needs WebGL 2. Browsers without it open the original pixel pond automatically. On the web server, `/` and `/?pond=3d` open the painted garden. Use `/?pond=classic` to open the pixel game directly. The intermediate painted canvas renderer remains available at `/?pond=painted` for artwork comparisons and regression tests.
 
@@ -42,9 +38,8 @@ Three.js draws the fixed-camera scene. Phaser handles the feeding controls, pell
 - `promenade.ts` and `sunflower.ts` select full-body paintings by distance travelled. Each walker faces along the path through two steps, turns towards the rail and settles into a pose. Visitors can react to feeding and have individual gestures such as tipping a hat or pointing across the water.
 - `cel.ts` places each drawing on a depth-tested plane and anchors the shoes to the paving. Each `walk-*.png` sheet has eight profile drawings, four stages of the turn and four gesture drawings. The upright heights and shoe positions are in `registration.ts`. The two sunflower sheets use their original layout. Offline exports preserve all these PNGs losslessly.
 - `feeder-poses.ts` times the boy's idle gestures, wind-up and follow-through. The five `dock-*.png` sheets share a boot baseline. Each release uses the painted palm position to start the pellet trajectory.
-- Turning off Paint study in 3D switches back to the articulated figures in `walk.ts`, `visitors.ts` and `tailor.ts`.
 
-The [playtest workflow](https://github.com/kimleeng/feed_the_fish/actions/workflows/painted-pond.yml) builds these downloads for game changes on `codex/painted-pond-3d`. It has read-only repository access.
+The [playtest workflow](https://github.com/kimleeng/feed_the_fish/actions/workflows/painted-pond.yml) can run manually on `main` for the game and stills. It also builds the videos for game changes on `codex/painted-pond-3d`. It has read-only repository access.
 
 After `npm run build:offline`, run `npm run review:3d` to capture six 2400 × 1600 frames of the standalone game, check both field guides with all eight animals, and verify a purchase, throw and swan call in the pixel pond before returning to 3D. Set `CHROMIUM_EXECUTABLE_PATH` if Chromium is installed outside `/usr/bin/chromium`. Run `npm run review:3d -- test-results/painted-pond --movie` to also record the visit at 60 fps, a slower view of the landing and a tracking shot along the path. The recordings require FFmpeg with libx264. The recorder blocks outside asset requests and advances the game by a fixed interval for each frame. This makes the sequence repeatable even when the recording machine runs slowly.
 
@@ -84,7 +79,7 @@ The hand icon beside **throws left** shows the next handful in one of ten shuffl
 
 Click or tap the **red machine beside the dock** for another ten throws. The **Pellet machine** button provides the same interaction for keyboard users. Sound is optional. The classic game pauses automatically while the optional field guide is open or the page is hidden. It resumes when you return. **Begin a new visit** clears the current food, spending, and score and returns to the pond; the best saved score remains.
 
-**Debug**, beside the throw controls, reveals boost meters for fish and birds, keeps the turtle visible underwater, and opens live metrics below the pond. The panel shows hunger, boosts, airborne birds, queued/airborne/floating/underwater pellets, food eaten by animal kind, wind, and machine stock. Its scrollable table lists each animal's action, hunger, boost charge, last meal, total eaten, and base chase pace. Debug starts off, works independently of Assist mode, and remembers its setting in this browser. A new visit keeps debug enabled while resetting the visit's metrics. Switching it off hides the meters and panel and returns the turtle to its usual feeding peeks. Boost behavior continues during normal play.
+With **Assist mode** enabled, **Debug** beside the throw controls reveals boost meters for fish and birds, keeps the turtle visible underwater, and opens live metrics below the pond. The panel shows hunger, boosts, airborne birds, queued/airborne/floating/underwater pellets, food eaten by animal kind, wind, and machine stock. Its scrollable table lists each animal's action, hunger, boost charge, last meal, total eaten, and base chase pace. Debug starts off, works independently of Assist mode, and remembers its setting in this browser. A new visit keeps debug enabled while resetting the visit's metrics. Switching it off hides the meters and panel and returns the turtle to its usual feeding peeks. Boost behavior continues during normal play.
 
 The machine holds **25 servings**, each worth ten throws. Its visible pellet level drops once per purchase, when the dispenser opens, in both the garden and the close-up dialog. The artwork shows the remaining food without a stock counter. When stock falls below five, a garden employee walks in from the left with a feed sack. Purchases can continue during the walk; the employee waits for any paid serving to finish, opens the lid, pours fresh pellets into the globe, closes it, and leaves. The level rises throughout the pour and stock returns to 25 after closing. New purchases wait while the machine is open, and an empty machine never takes a coin. Food already in your hand remains available to throw. Restocking costs no extra coins, pauses with the pond, and can repeat throughout a long visit. A new visit resets stock to 25 and sends the employee offstage.
 
@@ -147,7 +142,7 @@ Idle gestures affect the same fins, wings, head angles and body poses used in mo
 
 Kids and adults walk across the near garden path in either direction. Many turn toward the pond for a brief look, while a few linger. Baseline stopping chances are 70% for adults and 90% for kids; of those who stop, 16% of adults and 52% of kids choose a long watch. Brief stops last 4–11 seconds for adults and 6–15 seconds for kids; longer watches last 25–60 seconds and 40–90 seconds respectively.
 
-Six adults and six children wear different summer outfits. In Paint study, the face, collar and clothing share one painting per walker. The woman in yellow and the girl in blue both look in the direction of their stride. Switch the study off to see the earlier models with separate profile, three-quarter and rear portraits. A new arrival chooses an outfit that is free within that age group whenever possible. Opposing walkers use different lanes and leave room for a curved approach to the railing.
+Six adults and six children wear different summer outfits. In 3D, the face, collar and clothing share one painting per walker. The woman in yellow and the girl in blue both look in the direction of their stride. A new arrival chooses an outfit that is free within that age group whenever possible. Opposing walkers use different lanes and leave room for a curved approach to the railing.
 
 While watching, all twelve designs can make a brief gesture: looking around, shifting weight, adjusting clothes, stretching, pointing, or leaning toward the pond. Each outfit has its own illustrated signature action and a persistent favorite. The shared looking and weight-shifting motions use gentle whole-body movement. Gestures last **1.6–4 seconds**, with at most one visitor gesturing at once and **4–8 seconds** between opportunities. Each visitor becomes eligible again after **12.5–22.5 seconds**. Visitors finish an active gesture before walking on. Walking resumes when the gesture ends.
 
@@ -157,9 +152,9 @@ Uneven arrivals keep about three visitors visible on average, usually two to fou
 
 On the path, the renderer sorts visitors, the keeper and the machine by their contact points with the paving. Each visitor’s scale follows their age, individual height and distance from the camera.
 
-The distance travelled sets the walking rhythm. Each outfit has its own step length. A supporting foot stays on the paving as the other swings forward, with the shoes rolling from heel to toe and the knees bending to follow them. Free arms swing opposite the legs and skirt hems trail the hips. The painted walkers turn partway toward the water and settle with one foot slightly ahead of the other. The same joints animate small gestures at the rail.
+The distance travelled sets the walking rhythm. Each outfit has its own step length.
 
-Open `/?pond=3d&walkReview=1` for the articulated 3D walkers or `/?walkReview=1` for the painted canvas review. An adult and a child walk in each direction on separate lanes. Matching ages have identical heights and travel speeds. The four walkers keep passing without stopping to watch the pond. **Begin a new visit** replays their opening positions. The previous `/?walkCompare=1` URL also opens this review.
+Open `/?pond=3d&walkReview=1` for the painted 3D walkers or `/?walkReview=1` for the painted canvas review. An adult and a child walk in each direction on separate lanes. Matching ages have identical heights and travel speeds. The four walkers keep passing without stopping to watch the pond. **Begin a new visit** replays their opening positions. The previous `/?walkCompare=1` URL also opens this review.
 
 Animation follows actual distance covered, including approaches to the rail. Visitors brake before watching, stop while watching, and accelerate as they leave. Their route bends gently toward and away from the railing. The employee uses the same acceleration and braking, waits with both feet planted, and retains the existing reaching, lifting, pouring, and closing animations.
 
@@ -217,7 +212,7 @@ Browser tests use system Chromium in the cloud. Elsewhere, set `CHROMIUM_EXECUTA
 
 ## Art and simulation
 
-The painted garden loads 17 sheets from `src/art/`. The transparent artwork is registered in the original image coordinates. Keep the dimensions and pivots aligned when replacing a painting. The field guide and header render the same animals as the pond.
+The painted garden loads its sheets from `src/art/`. The transparent artwork is registered in the original image coordinates. Keep the dimensions and pivots aligned when replacing a painting. The field guide and header render the same animals as the pond.
 
 | Module | Responsibility |
 | --- | --- |
@@ -226,9 +221,8 @@ The painted garden loads 17 sheets from `src/art/`. The transparent artwork is r
 | `motion.ts`, `reflections.ts` | Track headings and stroke phases, project depth and altitude, paint wind, broken reflections and wakes |
 | `turn-surface.ts`, `waterfowl.ts`, `painted-swan.ts` | Register the painted views, project landmarks and sample intermediate angles |
 | `fish.ts`, `birds.ts`, `bird-actions.ts`, `swan-flight.ts` | Pose the painted bodies, fins, necks, wings and feeding mouths |
-| `child.ts`, `throws.ts` | Move the throwing hand through the actual release point and solve the elbow position |
-| `people.ts`, `observers.ts`, `visitor-gait.ts`, `walking.ts` | Drive foot traffic, steps, watching and gestures |
-| `visitor-heads.ts`, `visitor-wardrobe.ts` | Align the portraits, clothing, limb joints and shoes through turns |
+| `pond3d/feeder-poses.ts`, `throws.ts` | Match throws to the painted hand |
+| `pond3d/promenade.ts`, `observers.ts` | Select full-body visitor poses |
 | `dispenser.ts`, `keeper.ts`, `restocking.ts`, `vending.ts` | Keep the globe, stock, coin, crank, hand and employee synchronized |
 | `simulation.ts`, `swan.ts`, `turtle.ts` | Simulate the pond and manage the turtle and swan visits |
 

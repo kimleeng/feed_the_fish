@@ -7,9 +7,10 @@ import { hasEatenRecently } from './animal-energy.ts';
 import { turtleSurfaceAmount } from './turtle.ts';
 import { drawBird } from './birds.ts';
 import { drawFish, drawSnout } from './fish.ts';
-import { drawChild } from './child.ts';
+import { feederHeight, feederPose } from './pond3d/feeder-poses.ts';
+import { paintedHeight, type Cel } from './pond3d/cel.ts';
 import { drawEmployee } from './keeper.ts';
-import { drawVisitor } from './people.ts';
+import { visitorPose } from './pond3d/promenade.ts';
 import { drawDispenser } from './dispenser.ts';
 import { MACHINE_POSITION, EMPLOYEE_HEIGHT } from './restocking.ts';
 import { EMPLOYEE_POUR_OFFSET } from './employee-pins.ts';
@@ -99,6 +100,7 @@ export class GardenRenderer extends Motion {
     if (this.world !== this.pond.world) {
       this.world = this.pond.world;
       this.world.spatial = !!this.volume;
+      this.world.paintedFeeder = true;
       this.glints?.reset(this.world.wind.seed);
     }
     const world = this.world;
@@ -193,14 +195,26 @@ export class GardenRenderer extends Motion {
     }
   }
 
+  private drawCel(c: Brush, cel: Cel, height: number, direction = 1, offset = 0) {
+    const scale = height / cel.stature;
+    const width = cel.end - cel.start, rows = cel.bottom - cel.top;
+    c.save();
+    c.translate(offset, 0);
+    c.scale(direction * scale, scale);
+    c.drawImage(this.pond.textures.get(cel.plate).getSourceImage() as HTMLImageElement,
+      cel.start, cel.top, width, rows, cel.start - cel.axis, cel.top - cel.sole, width, rows);
+    c.restore();
+  }
+
   private path(c: Brush): void {
     const world = this.world;
     const staff = world.employee;
     place(c, DOCK_POSITION);
     contact(c, 42);
-    const palm = drawChild(c, world, this.still);
-    this.hand = { x: DOCK_POSITION.x + palm.x, y: DOCK_POSITION.y + palm.y };
-    this.drawHandful(c, palm);
+    const boy = feederPose(world.currentThrow, world.elapsed, world.handfuls ? 1 : 0, this.still ? 0 : world.elapsed);
+    this.drawCel(c, boy, feederHeight);
+    this.hand = boy.palm;
+    this.drawHandful(c, { x: boy.palm.x - DOCK_POSITION.x, y: boy.palm.y - DOCK_POSITION.y });
     c.restore();
 
     // Sort feet rather than heads so a child can pass in front of an adult.
@@ -210,7 +224,10 @@ export class GardenRenderer extends Motion {
       place(c, actor);
       if (!('age' in actor)) contact(c, 36);
       if ('age' in actor) {
-        drawVisitor(c, actor, world.elapsed, this.visitorYaw(actor), this.still);
+        const {cel, offset} = visitorPose(actor, this.still);
+        const height = paintedHeight(actor);
+        contact(c, height * .26);
+        this.drawCel(c, cel, height, actor.direction, offset);
       } else if (actor === staff) {
         drawEmployee(c, staff, world.elapsed, this.employeeYaw, this.still);
       } else {

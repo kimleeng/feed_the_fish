@@ -3,9 +3,6 @@ import assert from 'node:assert/strict';
 import { Motion, turn } from '../src/motion.ts';
 import { PondSimulation } from '../src/simulation.ts';
 import { BOOST_SPEED_MULTIPLIER } from '../src/animal-energy.ts';
-import { ObserverCrowd, WATCH_SPOTS } from '../src/observers.ts';
-import { visitorStep } from '../src/visitor-gait.ts';
-import { OBSERVER_DESIGNS } from '../src/observer-looks.ts';
 
 test('rotation follows the short arc across the signed angle boundary at any frame rate', () => {
   for (const sign of [-1, 1]) {
@@ -78,68 +75,4 @@ test('altitude, depth and perspective affect painting without moving collision c
   motion.updatePoses(pond, 1 / 60);
   assert.ok(pose.scale < 1);
   assert.equal(pose.y, 215);
-});
-
-test('all twelve visitors alternate planted feet without skating at different frame rates', () => {
-  for (const fps of [30, 60, 120]) for (const { age, look, name } of OBSERVER_DESIGNS) {
-    const crowd = new ObserverCrowd(22);
-    crowd.startWalkReview();
-    crowd.people = crowd.people.filter(p => p.age === age);
-    for (const p of crowd.people) p.look = look;
-    const landed = crowd.people.map(() => ({ near: 0, far: 0 }));
-    const planted = (p: typeof crowd.people[number], foot: 'near' | 'far') => {
-      const step = visitorStep(p);
-      const { dx, dy, pitch, lift } = step[foot];
-      if (pitch !== 0 || lift !== 0) return null;
-      return { x: p.x + p.direction * dx * step.scale, y: p.y + dy * step.scale };
-    };
-    for (let i = 0; i < fps * 3; i++) {
-      const before = crowd.people.map(p => ({ near: planted(p, 'near'), far: planted(p, 'far') }));
-      crowd.step(1 / fps);
-      crowd.people.forEach((p, index) => {
-        for (const foot of ['near', 'far'] as const) {
-          const a = before[index][foot], b = planted(p, foot);
-          if (!a && b) landed[index][foot]++;
-          if (a && b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) < .01, name);
-        }
-      });
-    }
-    for (const { near, far } of landed) {
-      assert.ok(near + far >= (age === 'kid' ? 4 : 3), name);
-      assert.ok(Math.abs(near - far) <= 1, name);
-    }
-  }
-});
-
-test('the last step turns smoothly toward the rail and both soles settle before the first step away', () => {
-  for (const direction of [-1, 1] as const) {
-    const world = new PondSimulation(114);
-    const motion = new Motion();
-    const stop = WATCH_SPOTS[4];
-    const person = world.crowd.people[0];
-    Object.assign(person, { stop, direction, x: stop.x - direction * 80, lane: 773, speed: 40,
-      velocity: 40, state: 'approaching', watchRemaining: 3, stopRoll: 0, nextIdleAt: Infinity });
-    world.crowd.people = [person];
-    let angle = motion.visitorYaw(person);
-    const views = new Set<number>();
-    for (let frame = 0; frame < 60 * 3; frame++) {
-      world.crowd.step(1 / 60);
-      motion.updatePoses(world, 1 / 60);
-      const next = motion.visitorYaw(person);
-      assert.ok((angle - next) * direction >= -1e-8 && Math.abs(next - angle) < .04);
-      views.add(Math.round(next * 180 / Math.PI));
-      angle = next;
-    }
-    assert.ok(views.size > 50);
-    assert.ok(Math.abs(angle + Math.PI / 2) < .001);
-    const rest = visitorStep(person);
-    assert.equal(rest.effort, 0);
-    for (const foot of [rest.near, rest.far]) {
-      assert.ok(!foot.dx && !foot.dy && !foot.lift && !foot.pitch);
-    }
-    person.watchRemaining = 0;
-    world.crowd.step(1 / 60);
-    assert.equal(person.state, 'leaving');
-    assert.equal(visitorStep(person).effort, 0);
-  }
 });

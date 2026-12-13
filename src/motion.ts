@@ -1,7 +1,5 @@
 import { BOOST_SPEED_MULTIPLIER } from './animal-energy.ts';
 import type { Animal, Point, PondSimulation } from './simulation.ts';
-import type { Observer } from './observers.ts';
-import { pathBlend } from './walking.ts';
 
 export interface Pose extends Point {
   heading: number;
@@ -16,22 +14,11 @@ export function turn(yaw: number, target: number, dt: number, response: number):
   return yaw + delta * -Math.expm1(-dt * response);
 }
 
-function facing(p: Observer): number {
-  if (p.state === 'watching') return -Math.PI / 2;
-  const forward = p.direction === 1 ? 0 : -Math.PI;
-  if (!p.stop || p.state === 'walking') return forward;
-  const remaining = Math.abs(p.x - p.stop.x);
-  const radius = p.state === 'approaching' ? 61 : 34;
-  return forward - p.direction * pathBlend(1 - remaining / radius) * Math.PI / 2;
-}
-
 export class Motion {
   // Object identity keeps the phase of a departing animal out of its successor.
   private poses = new WeakMap<Animal, Pose>();
-  private visitors = new WeakMap<Observer, number>();
   employeeYaw = 0;
 
-  visitorYaw(p: Observer): number { return this.visitors.get(p) ?? facing(p); }
 
   getPose(a: Animal): Pose {
     let pose = this.poses.get(a);
@@ -57,9 +44,6 @@ export class Motion {
       // The bank is farther from the eye. Keep gameplay positions unchanged
       // while projecting the apparent dimensions and altitude of each model.
       pose.scale = 1 + (a.y - 389) * .00068 + a.altitude * .0014;
-    }
-    for (const person of world.crowd.people) {
-      this.visitors.set(person, turn(this.visitorYaw(person), facing(person), dt, 8));
     }
     this.employeeYaw = world.employee.visible
       ? turn(this.employeeYaw, world.employee.direction === 1 ? 0 : -Math.PI, dt, 9) : 0;

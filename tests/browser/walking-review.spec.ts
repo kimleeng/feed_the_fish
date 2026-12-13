@@ -17,7 +17,7 @@ test('review shows the adult and child in both directions immediately, including
     const scene = (window as ReviewWindow).walkingReview;
     return { elapsed: scene.world.elapsed, people: scene.world.crowd.people.map(person => {
       return { age: person.age, review: person.walkReview, x: person.x, direction: person.direction,
-        speed: person.speed, scale: person.scale, yaw: scene.renderer2d.visitorYaw(person) };
+        speed: person.speed, scale: person.scale };
     }) };
   });
   expect(initial.elapsed).toBe(0);
@@ -31,8 +31,6 @@ test('review shows the adult and child in both directions immediately, including
     expect(leftward.direction).toBe(-1);
     expect(rightward.scale).toBeCloseTo(leftward.scale, 6);
     expect(rightward.speed).toBe(leftward.speed);
-    expect(Math.cos(rightward.yaw)).toBeCloseTo(1);
-    expect(Math.cos(leftward.yaw)).toBeCloseTo(-1);
     expect(loaded.has(`/art/observer-${age}-0-walking.png`)).toBe(false);
   }
   expect(initial.people.every(person => person.review)).toBe(true);

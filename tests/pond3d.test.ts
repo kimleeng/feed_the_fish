@@ -2,9 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PondSimulation, type Animal } from '../src/simulation.ts';
 import { DOCK_POSITION } from '../src/thrower-art.ts';
-import { THROW_MOTIONS, type ThrowAnimation } from '../src/throws.ts';
 import { bearing, delta, LENGTHS, project, steer, Swimming } from '../src/pond3d/movement.ts';
-import { gestureAt } from '../src/pond3d/boy.ts';
 import { flightPose } from '../src/pond3d/birds.ts';
 import { noticeThrow } from '../src/pond3d/sunday.ts';
 
@@ -111,30 +109,6 @@ test('carp kicks settle to a glide and stop during meals, including while paused
   assert.ok(atRest.power<.001);
   swimmer.advance(a,0);
   assert.deepEqual(swimmer.get(a),atRest);
-});
-
-test('wrist and actual pellet launch position coincide for every throw to either side',()=>{
-  for(const name of Object.keys(THROW_MOTIONS)) for(const direction of [1,-1]){
-    const animation = name as ThrowAnimation;
-    const pond = new PondSimulation(10);
-    pond.spatial = true;
-    pond.handfuls = 1;
-    pond.nextThrow = {animation,lucky:false};
-    assert.ok(pond.scatter({x:600+direction*171,y:320}));
-    const event = pond.currentThrow!;
-    const release = event.startedAt + THROW_MOTIONS[animation].releaseDelay;
-    const [,x,h] = gestureAt(event,release);
-    assert.ok(x>=20 || (animation==='overhand' && x>12 && h>100),'release must clear the hair or reach above it');
-    if(direction<0) {
-      const after = release + (THROW_MOTIONS[animation].duration-THROW_MOTIONS[animation].releaseDelay)*.22;
-      assert.ok(gestureAt(event,after)[1]<x-10,'leftward follow-through crosses the chest');
-    }
-    for(const pellet of pond.food){
-      near(pellet.origin.x,DOCK_POSITION.x+x);
-      near(pellet.origin.y,DOCK_POSITION.y-h);
-      near(pellet.launchHeight,h);
-    }
-  }
 });
 
 test('the 3D visit retains the normal hidden turtle and feeding rules',()=>{

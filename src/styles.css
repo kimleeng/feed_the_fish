@@ -77,12 +77,9 @@ kbd { margin-left: 5px; color: #89907e; font: 8px ui-monospace, monospace; borde
 .share-value { font-size: 10px; color: #939586; }
 .share-value strong { color: #5b7350; font-weight: 600; }
 .pond-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 15px; }
-.playback, #time-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
-.playback { margin-right: auto; font-size: 13px; color: var(--green); }
+.playback { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-right: auto; font-size: 13px; color: var(--green); }
 .playback a { color: inherit; text-underline-offset: 4px; padding: 9px 10px 9px 0; }
 .playback button { border-radius: 8px; padding: 0 11px; height: 39px; background: #e8eade; }
-.playback button:disabled { background: transparent; }
-.playback button[aria-pressed="true"] { color: #fffcf0; background: var(--green); }
 .playback button:enabled:hover { filter: brightness(.94); }
 #pause-button { min-width: 76px; }
 @media (max-width: 840px) {
@@ -320,7 +317,7 @@ dialog h2 { font: normal 33px Georgia, serif; margin: 16px 0 9px; letter-spacing
   .hud-score { width: 108px; }
   .fish-total { font-size: 6px; }
   .share-block { width: 100%; }
-  .pond-actions { width: 100%; justify-content: flex-end; }
+  body[data-assist="on"] .pond-actions { width: 100%; }
   .visit-line { align-items: flex-start; gap: 14px; }
   .spend-note { font-size: 8px; margin-top: 8px; }
   .spend-note strong { display: block; margin: 4px 0 0; }
@@ -380,3 +377,58 @@ body[data-assist="off"] .spend-note strong { display: inline; margin-left: 8px; 
 .pixel .collection-hand { left: 50%; top: 62%; }
 .pixel .collection-hand img { width: 100%; height: 100%; }
 .pixel .collected-pellets { top: 34%; }
+
+/* A phone always presents the complete 3:2 pond. In a portrait viewport
+   rotate the page and the separate modal top layer together. */
+@media (pointer: coarse) and (max-width: 540px) and (orientation: portrait) {
+  html { overflow: hidden; }
+  body {
+    position: fixed; top: 0; left: 100vw; width: 100dvh; height: 100vw;
+    transform-origin: top left; transform: rotate(90deg);
+  }
+  .site-shell { height: 100%; overflow-y: auto; }
+  .pond-fullscreen .site-shell { overflow: hidden; }
+  .pond-fullscreen .pond-card { width: min(100dvh, 150vw); height: min(100vw, 100dvh / 1.5); }
+  #pond canvas { margin: 0 !important; width: 100% !important; height: 100% !important; }
+  dialog[open] {
+    position: fixed; inset: 50% auto auto 50%; margin: 0;
+    transform: translate(-50%, -50%) rotate(90deg);
+    max-width: 94dvh; width: min(720px, 94dvh); max-height: 94vw;
+  }
+}
+@media (pointer: coarse) and (max-width: 540px), (pointer: coarse) and (max-height: 540px) {
+  body { --short: min(100vw, 100dvh); --long: max(100vw, 100dvh); }
+  body[data-assist] .site-shell { max-width: none; padding: 0 14px; }
+  .site-header { height: 46px; }
+  .brand { font-size: 19px; }
+  .brand-fish { width: 30px; height: 30px; }
+  .app-version { display: none; }
+  .pond-card { aspect-ratio: 3 / 2; }
+  html:not(.pond-fullscreen) body[data-assist="off"] .game-section {
+    margin: 7px auto; display: grid; justify-content: center;
+    grid-template-columns: min(calc(var(--long) - 184px), calc(1.5 * (var(--short) - 60px))) 136px;
+    grid-template-rows: 1fr auto; column-gap: 16px;
+  }
+  .pond-card { grid-row: 1 / 3; min-width: 0; align-self: center; }
+  body[data-assist="off"] .pond-bottom-bar { align-content: center; padding: 0; gap: 8px; }
+  body[data-assist="off"] :is(.playback, .pond-actions) { display: grid; width: 100%; gap: 8px; }
+  body[data-assist="off"] .pond-actions { justify-content: stretch; }
+  body[data-assist="off"] .small-button { font-size: 13px; padding: 8px; }
+  body[data-assist="off"] .small-button span { display: none; }
+  body[data-assist="off"] .visit-line { justify-content: center; }
+  .pond-hud { top: 8px; left: 8px; right: 8px; }
+  .hud-food, .hud-score { padding: 8px; }
+  #fullscreen-button { width: 44px; height: 44px; }
+  body[data-assist="on"] .pond-card { max-width: calc(1.5 * (var(--short) - 54px)); margin: auto; }
+  .pond-fullscreen body[data-assist] .pond-card { max-width: none; }
+  .machine-dialog { padding: 10px 18px; max-height: calc(var(--short) - 10px); }
+  .machine-body { grid-template-columns: 42% 1fr; gap: 12px; margin: 0; }
+  .vending-stage { width: 240px; height: 370px; zoom: .74; margin: auto; }
+  .machine-apparatus { width: 205px; height: 307px; }
+  .machine-copy { text-align: center; }
+  .machine-copy h2, .machine-offer { margin: 6px 0; }
+  .machine-offer, .machine-receipt { justify-content: center; }
+  .machine-description { display: none; }
+  .machine-receipt { padding: 8px 0; }
+  .machine-copy .text-button { padding-top: 10px; }
+}
