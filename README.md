@@ -27,15 +27,15 @@ The 3D mode needs WebGL 2. Browsers without it open the original pixel pond auto
 
 ### How the scene works
 
-Three.js draws the fixed-camera scene. Phaser handles the feeding controls, pellet flight and interface. The plants, buildings and pavement use the existing garden painting. The dispenser and keeper use their original paintings on depth-tested surfaces. The people and animals have new mesh geometry with textures drawn from the existing painted sheets.
+Three.js draws the fixed-camera scene. Phaser handles the feeding controls, pellet flight and interface. The plants, buildings and pavement use the existing garden painting. The dispenser and keeper use their original paintings on depth-tested surfaces. The passersby use whole painted poses. The boy and animals have textured meshes.
 
 - `src/pond3d/movement.ts` converts between screen directions and the ground plane. Birds line up before takeoff. Swimming animals slow through a turn.
 - `pond3d/swan.ts` shapes the breast, neck and head with a continuous curve and anchors the bill to the skull. `pond3d/birds.ts` moves the shoulder, wrist and tips of each wing. `fish.ts` carries a kick down the spine into the tail.
 - `water.ts` combines the garden, submerged animals and a reflection of the flock. Depth changes how clearly the fish show through the water.
-- `pond3d/walk.ts` solves the knees from the ankle and hip positions, rolls the feet from heel to toe, and turns the shoulders against the pelvis. The shoes and trousers share their seam.
-- `tailor.ts`, `visitors.ts` and `boy.ts` use the painted contours to shape the clothes and heads. The wrist and the pellet trajectory share one release point.
-- `sunflower.ts` selects whole painted poses for the woman in yellow. Distance along the path sets the pace of her walk and turn. At the railing she settles into three watching poses and responds to throws. The two sunflower sheets retain their original PNG colours and transparency in the offline game.
-- `promenade.ts` fits a continuous painting of each of the other walkers to the pond camera. The clothes follow the stride and the head pivots above the collar. The figures stop at an angle to the rail so the same view works throughout a visit. This design assumes a fixed camera. `sunday.ts` times glances at children and responses to throws. `oils.ts` adds brush texture to the boy's clothes and curls.
+- `promenade.ts` and `sunflower.ts` select full-body paintings by distance travelled. Each walker faces along the path through two steps, turns towards the rail and settles into a pose. Visitors can react to feeding and have individual gestures such as tipping a hat or pointing across the water.
+- `cel.ts` places each drawing on a depth-tested plane and anchors the shoes to the paving. Each `walk-*.png` sheet has eight profile drawings, four stages of the turn and four gesture drawings. The upright heights and shoe positions are in `registration.ts`. The two sunflower sheets use their original layout. Offline exports preserve all these PNGs losslessly.
+- `boy.ts` holds each throw pose for a hand-timed interval. The wrist and pellet trajectory share one release point. `oils.ts` adds brush texture to his clothes and curls.
+- Turning off Paint study in 3D switches back to the articulated figures in `walk.ts`, `visitors.ts` and `tailor.ts`.
 
 The [playtest workflow](https://github.com/kimleeng/feed_the_fish/actions/workflows/painted-pond.yml) builds these downloads for game changes on `codex/painted-pond-3d`. It has read-only repository access.
 

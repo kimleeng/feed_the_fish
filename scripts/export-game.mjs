@@ -17,8 +17,8 @@ for (const name of readdirSync(join(dist,'assets'))) {
     continue;
   }
   if (!name.endsWith('.png')) continue;
-  // Preserve the registered dress cels losslessly, including the fine lace.
-  if (name.startsWith('sunflower-')) {
+  // Preserve the registered visitor cels losslessly, including the fine lace.
+  if (name.startsWith('sunflower-') || name.startsWith('walk-')) {
     assets.set(path,'data:image/png;base64,' + readFileSync(join(dist,path)).toString('base64'));
     continue;
   }

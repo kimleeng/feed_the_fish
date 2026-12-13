@@ -1,18 +1,18 @@
-import { observerHeight, walkingCycleDistance } from '../observer-art.ts';
+import { walkingCycleDistance } from '../observer-art.ts';
 import type { Observer } from '../observers.ts';
 import { gesture } from '../observer-idles.ts';
 import type { Loom } from './mesh.ts';
-import { companion, noticeThrow, type Promenade } from './sunday.ts';
-import { shadow } from './water.ts';
+import { noticeThrow } from './sunday.ts';
+import { drawCel, paintedHeight, type Contact } from './cel.ts';
 
 // Both plates are 1536 × 1024. Keep the entire painting on a single plane.
 // The pins below are in source pixels: waist axis, ground level and boot contacts.
-type Contact = [x: number, y: number, weight: number];
 function cel(plate: 'sunflower-step' | 'sunflower-turn', index: number,
   axis: number, sole: number, crown: number, left: Contact, right: Contact) {
   const edges = index < 5 ? [0,326,604,936,1232,1536] : [0,296,605,904,1220,1536];
   const column = index % 5;
-  return { plate, axis, sole, crown, contacts: [left,right], start: edges[column], end: edges[column+1] };
+  return { plate, width:1536, height:1024, top:crown-4, bottom:sole+5, stature:sole-crown+1,
+    axis, sole, crown, contacts: [left,right], start: edges[column], end: edges[column+1] };
 }
 const step = 'sunflower-step', turn = 'sunflower-turn';
 export const sunflowerCels = {
@@ -23,7 +23,6 @@ export const sunflowerCels = {
   reach:    cel(step,2,776,475,11,[685,475,1],[869,470,.69]),
   cross:    cel(turn,3,1090,481,11,[1069,473,.65],[1093,481,1]),
   extend:   cel(turn,2,781,480,12,[693,479,1],[883,470,.48]),
-  glance:   cel(turn,4,1377,480,12,[1317,474,.58],[1454,480,1]),
   gather:   cel(turn,5,170,1007,527,[107,988,.45],[197,1006,1]),
   pivot:    cel(turn,6,464,1005,528,[445,1004,.47],[471,998,1]),
   turn:     cel(turn,7,761,1006,527,[733,1001,.78],[756,1005,1]),
@@ -64,12 +63,12 @@ function watchingPose(p: Observer, still: boolean, notice: number): Drawing {
 
 function hold(pose: Drawing, offset = 0) { return {pose,offset}; }
 
-export function sunflowerFrame(p: Observer, still: boolean, notice = 0, nearby = false) {
+export function sunflowerFrame(p: Observer, still: boolean, notice = 0) {
   if (p.state === 'watching') {
     const shift = !still && p.idle?.habit === 'weight-shift' ? gesture(p,false).shift*1.6 : 0;
     return hold(watchingPose(p,still,notice), shift);
   }
-  const height = observerHeight(p)*1.42;
+  const height = paintedHeight(p);
   // Leaving resets the simulation's stride to 1. Keep that distance clock
   // through the merge with the path, even when the stop is cleared.
   const travel = (p.stride-1)*walkingCycleDistance(p)/4/height;
@@ -95,33 +94,15 @@ export function sunflowerFrame(p: Observer, still: boolean, notice = 0, nearby =
       // Let the planted shoe carry the weight. The figure covers the
       // rest of the step on the change of drawing, as in the timed study.
       const offset = ((start+end)/2-beat)/30*strideLength*height*.4;
-      const glance = !still && nearby && (pose === 'land' || pose === 'extend');
-      return hold(glance ? 'glance' : pose, offset*p.direction);
+      return hold(pose, offset*p.direction);
     }
     start = end;
   }
   return hold('land');
 }
 
-export function sunflower(m: Loom, ground: Loom, p: Observer, time: number, still: boolean, crowd: Promenade) {
-  const notice = still ? 0 : noticeThrow(p,time,crowd.releases);
-  const nearby = !still && companion(p,crowd.people) > .72;
-  const {pose,offset} = sunflowerFrame(p,still,notice,nearby);
-  const cel = sunflowerCels[pose];
-  const height = observerHeight(p)*1.42;
-  const scale = height/(cel.sole-cel.crown+1);
-  const x = p.x + offset;
-  shadow(ground,x-height*.15,p.y+height*.034,height*.31,height*.13,.43);
-  shadow(ground,x-height*.06,p.y+height*.013,height*.24,height*.115,.46);
-  for (const [u,v,weight] of cel.contacts) {
-    const sx = x + p.direction*(u-cel.axis)*scale, sy = p.y + (v-cel.sole)*scale;
-    shadow(ground,sx,sy,height*.09,height*.045,.94*weight);
-  }
-  m.use(cel.plate,1536,1024,undefined,'cel');
-  m.place(x,p.y,scale,0);
-  m.surface(1,1,(t,s)=>{
-    const u = cel.start + (cel.end-cel.start)*t;
-    const v = cel.crown-4 + s*(cel.sole-cel.crown+9);
-    m.point(p.direction*(u-cel.axis),cel.sole-v,0,u,v);
-  });
+export function sunflower(m: Loom, ground: Loom, p: Observer, time: number, still: boolean, releases: readonly number[]) {
+  const notice = still ? 0 : noticeThrow(p,time,releases);
+  const {pose,offset} = sunflowerFrame(p,still,notice);
+  drawCel(m,ground,p,sunflowerCels[pose],offset);
 }

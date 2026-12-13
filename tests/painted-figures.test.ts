@@ -6,10 +6,8 @@ import { PondSimulation } from '../src/simulation.ts';
 import { THROW_MOTIONS } from '../src/throws.ts';
 import { Loom } from '../src/pond3d/mesh.ts';
 import { Tailor } from '../src/pond3d/tailor.ts';
-import { figures, promenadeFigure, stance } from '../src/pond3d/promenade.ts';
-import { TILT } from '../src/pond3d/movement.ts';
-import { walkingPose } from '../src/pond3d/walk.ts';
-import { toddler } from '../src/pond3d/boy.ts';
+import { promenadePlates, promenadeFigure, promenadeFrame } from '../src/pond3d/promenade.ts';
+import { toddler, paintedThrowTime } from '../src/pond3d/boy.ts';
 
 // Use the real pattern contours in Node. Only the canvas readback and GPU
 // upload are unnecessary when measuring vertices in the character's frame.
@@ -35,55 +33,117 @@ class Probe extends Loom {
   override point(...p:Parameters<Loom['point']>){ this.points.push(p); }
 }
 
-function figureAt(design:number, direction:1|-1, t:number, watch:number) {
-  const w = new PondSimulation(10);
-  w.crowd.openPromenade();
-  const p = w.crowd.people[design>=6 ? 1 : 0];
-  p.look=design%6;
-  p.direction=direction;
-  p.x=600-100*direction;
-  p.stride=t*3;
-  if(watch===1){p.state='watching';p.velocity=0;}
-  const gaze = (direction===1 ? 0 : -Math.PI)-direction*watch*Math.PI/2;
-  const heading = stance(p,gaze);
-  const m = new Probe();
-  const walk = walkingPose(p,heading,225,0,watch);
-  promenadeFigure(m,p,design,2.25,t,false,walk,watch,{people:[p],releases:[0]},
-    {point:0,stretch:0,adjust:0,shift:0,lean:0,look:0,t:0});
-  return m.points;
-}
-
-test('all twelve paintings keep their texture coordinates through steps, turns and reactions',()=>{
-  assert.equal(figures.length,12);
-  for(let design=0;design<12;design++) {
-    const rest=figureAt(design,1,0,0);
-    for (const dir of [-1,1] as const) for(const t of [.1,.45,.72,1]) {
-      const vertices=figureAt(design,dir,t,t);
-      assert.equal(vertices.length,rest.length);
-      assert.ok(vertices.every(([x,y,z,u,v],i)=>
-        Number.isFinite(x+y+z) && u===rest[i][3] && v===rest[i][4]));
+test('a passerby stays in profile until the turn, then watches and steps back into the walk', ()=>{
+  for (const age of ['adult','kid'] as const) {
+    for (const [look,plate] of promenadePlates[age].entries()) for(const direction of [-1,1] as const) {
+      const w = new PondSimulation(359);
+      w.spatial = true;
+      w.crowd.openPromenade();
+      const p = w.crowd.people[0];
+      Object.assign(p,{age,look,direction,x:750-direction*300,stop:{x:750,y:738},state:'approaching',
+        watchDuration:4,watchRemaining:4,nextIdleAt:Infinity,stopRoll:0});
+      w.crowd.people = [p];
+      const steps = new Set<number>(), arrival:number[] = [], departure:number[] = [];
+      const acting:number[] = [];
+      let prev=-Infinity;
+      for(let i=0;i<60*13;i++){
+        const {index,offset} = promenadeFrame(p,false);
+        assert.ok(plate.cells[index] && Number.isFinite(offset));
+        const x=(p.x+offset)*direction;
+        assert.ok(x>=prev-.01 && (prev===-Infinity || x-prev<12),plate.name);
+        prev=x;
+        if(p.state==='watching'){
+          if(acting.at(-1)!==index)acting.push(index);
+          assert.equal(promenadeFrame(p,true,1).index,11);
+        } else {
+          assert.deepEqual(promenadeFrame(p,false,1),{index,offset});
+          if(index<8)steps.add(index);
+          else {
+            assert.notEqual(p.state,'walking');
+            const turn=p.state==='leaving'?departure:arrival;
+            if(index!==turn.at(-1))turn.push(index);
+          }
+        }
+        w.crowd.step(1/60,true);
+      }
+      assert.equal(steps.size,8,plate.name);
+      assert.deepEqual(arrival,[8,9,10,11],plate.name);
+      assert.deepEqual(departure,[11,10,9,8],plate.name);
+      const poses=plate.name==='sage'?plate.look:plate.gesture;
+      assert.deepEqual(acting,[11,...poses,...poses.slice(0,-1).reverse(),11],plate.name);
+      assert.equal(p.state,'walking');
     }
   }
 });
 
-test('the yellow dress and the blue dress keep the head above the collar in both directions',()=>{
-  // Measure from the collar to the ear, using landmarks in the painting.
-  for(const [design,earX,earY] of [[5,266,108],[10,665,260]]) {
-    const [cx,cy]=figures[design].neck;
-    for(const dir of [-1,1] as const) for(let j=0;j<=16;j++) {
-      const pose=figureAt(design,dir,j/4,j/16);
-      function landmark(u:number,v:number) {
-        let min=Infinity, px=0, py=0;
-        for(const [x,y,z,a,b] of pose){
-          const d=(u-a!)**2+(v-b!)**2;
-          if(d<min){min=d;px=x;py=y-z*TILT;}
-        }
-        return {x:px,y:py};
+test('each registered painting has a clear border and the feet stay on the path',async()=>{
+  for (const plate of [...promenadePlates.adult,...promenadePlates.kid]) {
+    const image=sharp(fileURLToPath(new URL('../src/art/walk-'+plate.name+'.png',import.meta.url)));
+    const {info,data}=await image.extractChannel(3).raw().toBuffer({resolveWithObject:true});
+    const alpha=(x:number,y:number)=>data[info.width*y+x];
+    assert.equal(plate.cells.length,16);
+    for(const cel of plate.cells){
+      assert.deepEqual([cel.width,cel.height],[info.width,info.height]);
+      for(let y=cel.top;y<cel.bottom;y++){
+        assert.ok(!alpha(cel.start,y) && !alpha(cel.end-1,y),plate.name);
       }
-      const collar=landmark(cx,cy),ear=landmark(earX,earY);
-      assert.ok(ear.y-collar.y>3);
-      assert.ok(Math.abs(ear.x-collar.x)<(ear.y-collar.y)*.65);
+      for(let x=cel.start;x<cel.end;x++){
+        assert.ok(!alpha(x,cel.top) && !alpha(x,cel.bottom-1),plate.name);
+      }
+      assert.ok(data.subarray(info.width*cel.sole+cel.start,info.width*cel.sole+cel.end).some(a=>a>120));
     }
+  }
+});
+
+test('the full painting mirrors around the body without bending the head or separating the limbs',()=>{
+  const w=new PondSimulation(359);
+  w.crowd.openPromenade();
+  const [adult,kid]=w.crowd.people;
+  for (const p of [adult,kid]) for(let look=0;look<6;look++) for(const direction of [-1,1] as const){
+    Object.assign(p,{look,direction,state:'walking',stop:null});
+    for(let i=0;i<24;i++){
+      const m=new Probe();
+      p.stride=i/5;
+      promenadeFigure(m,new Probe(),p,i/5,false,[0]);
+      assert.equal(m.points.length,4);
+      const [a,b,c,d]=m.points;
+      assert.deepEqual(a.slice(0,2),[b[0],c[1]]);
+      assert.deepEqual(d.slice(0,2),[c[0],b[1]]);
+      assert.equal((c[0]-a[0])*direction,c[3]!-a[3]!);
+      assert.equal(a[1]-b[1],b[4]!-a[4]!);
+      assert.ok(m.points.every(v=>v[2]===0));
+    }
+  }
+});
+
+test('all painted throws respond immediately, hold the entire pose and release on the physics clock',async()=>{
+  const tailor=await patterns('handful');
+  for(const animation of ['toss','overhand','spread'] as const) for(const facing of [-1,1] as const) {
+    const w=new PondSimulation(359);
+    w.elapsed=12.234;
+    w.spatial=true;
+    w.handfuls=2;
+    w.nextThrow={animation,lucky:false};
+    w.scatter({x:600+facing*170,y:321});
+    const action=w.currentThrow!;
+    const start=action.startedAt,launch=w.food[0].releaseAt;
+    const pose=(t:number)=>{
+      w.elapsed=t;
+      const m=new Probe();
+      const hand=toddler(m,new Probe(),tailor,w,t,.9,true);
+      return {hand,points:m.points};
+    };
+    assert.ok(paintedThrowTime(action,start)>start);
+    assert.deepEqual(pose(start),pose(start+.035));
+    assert.ok(paintedThrowTime(action,launch-.001)<launch);
+    assert.equal(paintedThrowTime(action,launch),launch);
+    const released=pose(launch);
+    assert.deepEqual(released.hand,w.food[0].origin);
+    assert.deepEqual(released,pose(launch+.04));
+    assert.notDeepEqual(released.hand,pose(launch+.15).hand);
+    const samples=new Set<number>();
+    for(let i=0;i<120*THROW_MOTIONS[animation].duration;i++)samples.add(paintedThrowTime(action,start+i/120));
+    assert.ok(samples.size>=10 && samples.size<=14);
   }
 });
 

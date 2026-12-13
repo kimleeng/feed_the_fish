@@ -20,6 +20,39 @@ const winding: Record<ThrowAnimation,Key[]> = {
   spread: [[.38,32,49,-2,-3,0],[.67,40,55,1,-1,6]],
 };
 
+// Expose the whole pose at once. Start on the anticipation drawing,
+// shorten the holds as the wrist accelerates, then linger on the return.
+// The simulation clock and the pellets keep moving between drawings.
+const windupSamples: Record<ThrowAnimation, readonly number[]> = {
+  toss: [.046,.118,.176,.221],
+  overhand: [.064,.135,.22,.286,.36,.404],
+  spread: [.052,.123,.19,.243,.283],
+};
+const followSamples = [0,.105,.22,.39,.56,.73,.9];
+
+export function paintedThrowTime(action: ThrowEvent, elapsed: number) {
+  const {animation,startedAt} = action;
+  const {releaseDelay,duration} = THROW_MOTIONS[animation];
+  const launch = startedAt + releaseDelay;
+  if (elapsed < launch) {
+    const poses = windupSamples[animation];
+    let at = poses[0];
+    for (const pose of poses) {
+      if (startedAt + pose > elapsed) break;
+      at = pose;
+    }
+    return startedAt + at;
+  }
+  if (elapsed >= startedAt + duration) return startedAt + duration;
+  let at = launch;
+  for (const fraction of followSamples) {
+    const next = launch + fraction*(duration-releaseDelay);
+    if (next > elapsed) break;
+    at = next;
+  }
+  return at;
+}
+
 export function gestureAt(action: ThrowEvent, elapsed: number) {
   const {animation,facing} = action;
   const motion = THROW_MOTIONS[animation];
@@ -108,12 +141,14 @@ function hand(m: Loom, centre: Vec, open: number, holding: boolean, seed: number
 
 export function toddler(m: Loom, ground: Loom, tailor: Tailor, w: PondSimulation, time: number, readyWeight: number, painted = false) {
   const action = w.currentThrow;
+  const poseTime = painted && action ? paintedThrowTime(action,w.elapsed) : w.elapsed;
+  if (painted && action && time !== 0) time = poseTime;
   const carrying = w.handfuls > 0 && !w.machine.busy;
-  const held = action ? w.elapsed-action.startedAt < THROW_MOTIONS[action.animation].releaseDelay : carrying;
+  const held = action ? w.elapsed < action.startedAt + THROW_MOTIONS[action.animation].releaseDelay : carrying;
   const lucky = !!(action ? action.lucky : w.nextThrow?.lucky);
   const lift = .52*sin(time*2.52), sway = .82*sin(time*1.13);
-  const amount = smooth(readyWeight);
-  const [t,x,y,lean,rise,depth] = action ? gestureAt(action,w.elapsed) :
+  const amount = painted && action ? 1 : smooth(readyWeight);
+  const [t,x,y,lean,rise,depth] = action ? gestureAt(action,poseTime) :
     [0,mix(painted ? 21 : 18,ready[1],amount)+sway,mix(painted ? 42 : 36,ready[2],amount)+lift,0,0,mix(2,7,amount)];
   const settle = action ? (1-smooth(t*3))+smooth((t-1.6)*2.5) : 1;
   // Follow the handful with the eyes first. On release the child pushes

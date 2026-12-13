@@ -63,8 +63,8 @@ test('quiet holds are interrupted by feeding or an idle and suppressed for reduc
   assert.deepEqual(sunflowerFrame(lady,true,1),{pose:'upright',offset:0});
   lady.state='walking';
   lady.stride=1;
-  assert.equal(sunflowerFrame(lady,false,0,true).pose,'glance');
-  assert.equal(sunflowerFrame(lady,true,0,true).pose,'land');
+  assert.equal(sunflowerFrame(lady,false,1).pose,'land');
+  assert.equal(sunflowerFrame(lady,true,1).pose,'land');
 });
 
 test('every exposure stays on its plate with two contact shadows and one intact painting',async ()=>{
@@ -85,7 +85,7 @@ test('every exposure stays on its plate with two contact shadows and one intact 
   const art=()=>({} as HTMLImageElement);
   const people=new Loom(art),ground=new Loom(art,-10000,true);
   ground.use('summer-pond',1200,800);
-  sunflower(people,ground,lady,0,false,{people:[lady],releases:[]});
+  sunflower(people,ground,lady,0,false,[]);
   people.commit(); ground.commit();
   assert.equal(people.scene.children.length,1);
   const figure = people.scene.children[0] as import('three').Mesh;

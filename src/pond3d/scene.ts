@@ -6,6 +6,7 @@ import { Loom, type Art } from './mesh.ts';
 import { clamp, Swimming, TILT, UP } from './movement.ts';
 import { Water, ripples, shadow } from './water.ts';
 import { toddler } from './boy.ts';
+import { promenadeFigure } from './promenade.ts';
 import { visitor } from './visitors.ts';
 import { Tailor } from './tailor.ts';
 import type { Motion } from '../motion.ts';
@@ -115,8 +116,10 @@ export class Garden3D {
       }
     }
     this.palm = toddler(people,surface,this.tailor,w,time,this.ready,this.paintStudy);
-    const promenade = this.paintStudy ? {people:w.crowd.people,releases:this.releases} : undefined;
-    for (const p of w.crowd.people) visitor(people,surface,this.tailor,p,motion.visitorYaw(p),time,still,promenade);
+    for (const p of w.crowd.people) {
+      if (this.paintStudy) promenadeFigure(people,surface,p,time,still,this.releases);
+      else visitor(people,surface,this.tailor,p,motion.visitorYaw(p),time,still);
+    }
     this.props(w,motion,still);
     fish.commit(); flock.commit(); surface.commit(); people.commit();
     this.water.paint(renderer,camera,w,fish.scene,flock.scene,still);
