@@ -16,10 +16,14 @@ attribute vec3 second;
 varying vec3 world;
 varying vec4 tint;
 varying vec2 paint;
+varying float textured;
 varying vec3 back;
 void main(){
   world = position;
   tint = pigment;
+  // Negative U marks solid geometry. Under MSAA a covered pixel's centre
+  // can lie just outside a painted edge, so classify before interpolation.
+  textured = step(0., uv.x);
   paint = uv;
   back = second;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
@@ -33,6 +37,7 @@ uniform float textureLight;
 varying vec3 world;
 varying vec4 tint;
 varying vec2 paint;
+varying float textured;
 varying vec3 back;
 #ifdef OIL
 ${oilLight}
@@ -40,7 +45,7 @@ ${oilLight}
 void main(){
   if (world.y < waterline) discard;
   vec4 ink = vec4(1.);
-  if(paint.x >= 0.){
+  if(textured > .5){
     ink = texture2D(sheet,paint);
     if(back.z > .001) ink = mix(ink, texture2D(sheet,back.xy),back.z);
     if(ink.a < .28) discard;

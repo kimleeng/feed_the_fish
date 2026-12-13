@@ -63,7 +63,7 @@ vec3 paintLight(vec3 c, vec3 n, float rim) {
   float relief = mark.r+.49*mark.b+.17*mark.a;
   float value = dot(c,vec3(.29,.57,.14));
   float skin = smoothstep(.08,.26,c.r-c.b)*smoothstep(.42,.64,value);
-  float strength = paint.x<0. ? 0. : mix(1.,.4,skin)*(portrait ? .76 : 1.);
+  float strength = textured * mix(1.,.4,skin)*(portrait ? .76 : 1.);
   float light = dot(n,normalize(vec3(-.72,.74,-.17)));
   float broken = light+strength*(relief*.31+mark.g*.18);
   float skylight = smoothstep(-.57,.35,broken);

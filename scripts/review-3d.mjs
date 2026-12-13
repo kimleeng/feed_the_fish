@@ -49,6 +49,28 @@ try {
   });
   await page.goto(path);
   await page.waitForFunction(()=>window.scene?.ready);
+  if (!movie) await page.evaluate(()=>{
+    // At a fractional position MSAA can cover part of a pixel whose centre
+    // falls outside the atlas. Both directions must keep the margin clear.
+    const {renderer,camera,people} = scene.renderer2d.volume;
+    renderer.setSize(1200,800,false);
+    renderer.setClearColor(0,0);
+    people.reset();
+    people.use('sunflower-step',1536,1024,undefined,'cel');
+    for (const direction of [1,-1]) {
+      people.place(600-direction*499.3,640,1,0);
+      people.surface(1,1,(t,s)=>people.point(direction*t*326,480*(1-s),0,t*326,s*480));
+    }
+    people.commit();
+    renderer.clear();
+    renderer.render(people.scene,camera);
+    const gl = renderer.getContext();
+    const pixels = new Uint8Array(1200*4);
+    gl.readPixels(0,400,1200,1,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+    const alpha = x=>pixels[x*4+3];
+    if (!alpha(268) || !alpha(931)) throw new Error('Missing painted figures in edge check');
+    if (alpha(100) || alpha(1099)) throw new Error('Visible line along the transparent edge of a painted figure');
+  });
   await page.evaluate(names=>{
     const missing = names.filter(key=>!scene.textures.exists(key) || scene.textures.get(key).getSourceImage().naturalWidth<100);
     if (missing.length) throw new Error('Missing 3D paintings: '+missing.join(', '));
