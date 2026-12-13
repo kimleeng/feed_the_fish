@@ -62,6 +62,27 @@ test('walking review immediately shows originals in both directions and repeats 
   assert.deepEqual(crowd.people.map(person => [person.x, person.y, person.stride]), frozen);
 });
 
+test('3D walkers cover 80% of their previous distance per second while watchers keep real time', () => {
+  const crowd = new ObserverCrowd(42);
+  crowd.openPromenade();
+  const previousSpeeds = [38 * 2.08, 44 * 1.795, 38 * 2.08, 32 * 1.65];
+  const walkers = [...crowd.people];
+  for (const p of walkers) {
+    p.state = 'walking';
+    p.stop = null;
+  }
+  const watcher = { ...walkers[0], id: 100, state: 'watching' as const };
+  crowd.people.push(watcher);
+  for (let frame = 0; frame < 60; frame++) crowd.step(1 / 60, true);
+  const starts = walkers.map(p => p.x);
+  for (let frame = 0; frame < 60; frame++) crowd.step(1 / 60, true);
+  walkers.forEach((p, i) => {
+    const distance = (p.x - starts[i]) * p.direction;
+    assert.ok(Math.abs(distance - previousSpeeds[i] * 0.8) < 1e-6);
+  });
+  assert.ok(Math.abs(watcher.watchRemaining - (watcher.watchDuration - 2)) < 1e-6);
+});
+
 test('larger visitors take longer steps and complete drawings follow distance traveled', () => {
   const crowd = new ObserverCrowd(12);
   const adult = crowd.people.find(person => person.age === 'adult')!;

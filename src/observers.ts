@@ -30,6 +30,7 @@ export interface Observer extends Point, ObserverIdleState {
 
 export const OBSERVER_PATH = { start: -50, end: 1250, lanes: [760, 773, 784] };
 const APPROACH_DISTANCE = 80;
+const PROMENADE_PACE = 0.8;
 // Dry paving in front of the railing, clear of the bench, keeper, machine and child.
 export const WATCH_SPOTS: readonly Point[] = [
   { x: 245, y: 738 }, { x: 431, y: 735 }, { x: 495, y: 740 },
@@ -271,10 +272,12 @@ export class ObserverCrowd {
         person.state = 'walking'; person.stop = null; person.watchDuration = 0; person.watchRemaining = 0;
       }
       const remaining = person.state === 'approaching' && person.stop ? Math.abs(person.stop.x - person.x) : Infinity;
-      // The taller models cover more ground at a comfortable cadence.
-      // Keep the original measured walking pace for the sprite sheets.
-      const pace = !spatial ? 1 : person.age === 'kid' ? 1.795 : person.look === 2 ? 1.65 : 2.08;
-      const walk = walkingAdvance(person.velocity, person.speed*pace, remaining, person.age === 'kid' ? 130 : 100, dt);
+      // Strides follow distance travelled. Scale acceleration by pace squared
+      // so the last step still brakes at the same spot before the turn.
+      const pace = spatial ? PROMENADE_PACE : 1;
+      const scale = !spatial ? 1 : person.age === 'kid' ? 1.795 : person.look === 2 ? 1.65 : 2.08;
+      const acceleration = (person.age === 'kid' ? 130 : 100) * pace ** 2;
+      const walk = walkingAdvance(person.velocity, person.speed * scale * pace, remaining, acceleration, dt);
       person.velocity = walk.velocity;
       person.x += person.direction * walk.distance;
       if (person.state === 'approaching' && person.stop) {
