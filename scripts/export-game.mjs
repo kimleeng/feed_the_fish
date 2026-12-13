@@ -49,11 +49,11 @@ const html = read('index.html')
 if (html.includes('/assets/') || !html.includes('data:image/') || !html.includes('data:audio/wav') || !html.includes('<style>')) {
   throw new Error('Check asset paths in dist/index.html before exporting.');
 }
-const output = join(dist, 'Feed-the-Fish.html');
-writeFileSync(output, html);
-console.log('Offline game written to', output);
-const volume = join(dist, 'Feed-the-Fish-3D.html');
-const marker = '<body data-assist="off">';
+const marker = '<body data-pond="3d"';
 if (!html.includes(marker)) throw new Error('Missing game entry point.');
-writeFileSync(volume,html.replace(marker,'<body data-pond="3d" data-assist="off">'));
-console.log('3D game written to',volume);
+const output = join(dist, 'Feed-the-Fish.html');
+writeFileSync(output, html.replace(marker, '<body data-pond="classic"'));
+console.log('Classic game written to', output);
+const volume = join(dist, 'Feed-the-Fish-3D.html');
+writeFileSync(volume, html);
+console.log('3D game written to', volume);

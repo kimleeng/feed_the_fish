@@ -102,14 +102,14 @@ test.describe('Painted pond',()=>{
         return type==='webgl2' ? null : Reflect.apply(original,this,[type,...args]);
       } as typeof original;
     });
-    await page.goto('/?pond=3d');
+    await page.goto('/');
     await expect(page.locator('#mode-note')).toBeVisible({timeout:15000});
     await page.locator('#refill-button').click();
     await expect(page.locator('#machine-dialog')).toBeVisible();
   });
 });
 
-test('Play in 2D restores the pixel swan pond and original pellet machine',async ({page})=>{
+test('the default 3D pond switches to the pixel swan pond and back',async ({page})=>{
   test.setTimeout(80000);
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -117,7 +117,8 @@ test('Play in 2D restores the pixel swan pond and original pellet machine',async
     window.paintedGarden = (e as CustomEvent<PondScene>).detail;
     window.paintedGarden.game.loop.stop();
   }));
-  await page.goto('/?pond=3d');
+  await page.goto('/');
+  await expect(page.locator('#pond .painted-garden')).toBeAttached({timeout:20000});
   await page.getByRole('link',{name:'Play in 2D'}).click({timeout:20000});
   await expect(page.locator('#loading')).toBeHidden({timeout:25000});
   const result = await page.evaluate(()=>{

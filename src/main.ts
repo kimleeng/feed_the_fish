@@ -20,11 +20,11 @@ const fieldGuide = new FieldGuide();
 const callSwan = element<HTMLButtonElement>('call-swan');
 const machine = element<HTMLDialogElement>('machine-dialog');
 const params = new URLSearchParams(location.search);
-const mode = params.get('pond') ?? document.body.dataset.pond;
-const surface = mode === '3d' ? spatialCanvas() : null;
 // Keep the intermediate canvas paintings accessible for artwork reviews.
-const paintedReview = mode === 'painted' || (!mode && ['walkReview', 'walkCompare'].some(k => params.get(k) === '1'));
-const pixel = !surface && !paintedReview;
+const walkReview = ['walkReview', 'walkCompare'].some(k => params.get(k) === '1');
+const mode = params.get('pond') ?? (walkReview ? 'painted' : document.body.dataset.pond);
+const surface = mode === '3d' ? spatialCanvas() : null;
+const pixel = !surface && mode !== 'painted';
 if (pixel) pixelControls();
 let pond: PondScene | PixelScene;
 let pausedForGuide = false;

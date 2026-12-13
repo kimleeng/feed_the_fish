@@ -6,7 +6,9 @@ To play the latest local version, run `npm run build:offline` after installing t
 
 For the earlier music release, sign in to GitHub and [download the game ZIP](https://github.com/kimleeng/feed_the_fish/actions/runs/49087423103/artifacts/16664634039). Extract it and open `Feed-the-Fish-3D.html` in a browser. The file contains both games, their artwork and the music. Select **Sound on** and throw a few handfuls in quick succession to hear the waltz speed up. **Play in 2D** below the pond opens the original pixel-art version. **Play in 3D** returns to the painted garden. Switching starts a fresh visit. The [playtest downloads](https://github.com/kimleeng/feed_the_fish/actions/runs/49087423103) include both ponds and their field guides, a full-speed visit, the swan landing in slow motion and a close-up of the walkers. GitHub keeps these downloads until 13 March 2027. The offline build command below recreates the game at any time.
 
-For local development, choose **Play in 3D** below the pond, or open `/?pond=3d` on the game server. Both versions start without a swan. Feed the turtle to invite it, or open **Debug** and select **Call swan** to see it fly in immediately. Calling during the usual wait brings the visit forward. If the pond is paused, the flight starts when you resume. After two meals the swan flies away.
+The `main` and `codex/painted-pond-3d` branches open in 3D. Choose **Play in 2D** below the pond for the classic game. The `pixel-art` branch preserves the original standalone pixel game with the swan at commit `5d84c17`.
+
+Both versions start without a swan. Feed the turtle to invite it, or open **Debug** and select **Call swan** to see it fly in immediately. Calling during the usual wait brings the visit forward. If the pond is paused, the flight starts when you resume. After two meals the swan flies away.
 
 Turn on **Assist mode** and open the **Field guide** to see the six familiar species. The musk turtle joins the guide when it eats for the first time. The mute swan joins when it flies into view, including on a debug call. Viewing the hidden turtle in Debug leaves its discovery for the first meal. The guide remembers both discoveries in this browser across visits and modes when local storage is available.
 
@@ -27,7 +29,7 @@ Click the red pellet machine, insert a pretend coin and click the water where yo
 
 In full screen, tap the machine beside the dock to refill. If the browser blocks full screen, the pond expands within the current tab. A landscape screen gives the widest view of the garden.
 
-The 3D mode needs WebGL 2. Browsers without it open the original pixel pond automatically. On the web server, `/` and `/?pond=classic` both open the pixel game. The intermediate painted canvas renderer remains available at `/?pond=painted` for artwork comparisons and regression tests.
+The 3D mode needs WebGL 2. Browsers without it open the original pixel pond automatically. On the web server, `/` and `/?pond=3d` open the painted garden. Use `/?pond=classic` to open the pixel game directly. The intermediate painted canvas renderer remains available at `/?pond=painted` for artwork comparisons and regression tests.
 
 ### How the scene works
 

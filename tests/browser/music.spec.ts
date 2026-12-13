@@ -73,7 +73,7 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
     const { active, energy, mix } = await listen(page);
     const requests: string[] = [];
     page.on('request', request => { if (request.resourceType() === 'fetch' && request.url().includes('.wav')) requests.push(request.url()); });
-    await page.goto('/');
+    await page.goto('/?pond=classic');
     await expect(page.locator('#loading')).toBeHidden();
     expect((await mix()).contexts).toBe(0);
     await page.getByRole('button', { name: 'Turn sound on', exact: true }).click();
@@ -170,7 +170,7 @@ test.describe('pavilion waltz', () => {
 
 test('unavailable audio leaves sound off and the pond usable', async ({ page }) => {
   await page.addInitScript(() => { window.AudioContext = class { constructor() { throw new Error('Audio unavailable'); } } as unknown as typeof AudioContext; });
-  await page.goto('/'); await expect(page.locator('#loading')).toBeHidden();
+  await page.goto('/?pond=classic'); await expect(page.locator('#loading')).toBeHidden();
   await page.getByRole('button', { name: 'Turn sound on', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Turn sound on', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await page.getByRole('button', { name: 'Pellet machine' }).click();
