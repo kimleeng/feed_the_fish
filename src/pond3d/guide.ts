@@ -47,7 +47,8 @@ export class GuideModels {
       // Centre the neck above the bird's waterline and leave room for the bill.
       const size = LENGTHS[id] * perspective(animal.y);
       const centre = size * (id === 'swan' ? .36 : kind === 'bird' ? .22 : kind === 'turtle' ? -.07 : 0);
-      const half = size * (id === 'swan' ? .59 : kind === 'bird' ? .5 : .48);
+      // The turtle's diagonal reach is longest with a hind foot extended.
+      const half = size * (id === 'swan' ? .59 : kind === 'turtle' ? .54 : kind === 'bird' ? .5 : .48);
       camera.top = centre + half;
       camera.bottom = centre - half;
       camera.right = half * width / height;
