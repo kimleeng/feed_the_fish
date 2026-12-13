@@ -40,7 +40,13 @@ test.describe('Painted pond',()=>{
           enabled:!!scene.renderer2d.volume, food:world.food.length, throws:world.handfuls,
           rgb:pixel[0]+pixel[1]+pixel[2], fed:world.eatenFood };
       },frames);
-      const air = await run(97);
+      expect((await run(21)).swan).toBe('away');
+      await page.locator('#debug-button').click();
+      const call = page.getByRole('button', {name:'Call swan'});
+      await call.click();
+      await expect(call).toBeDisabled();
+      await page.locator('#debug-button').click();
+      const air = await run(76);
       expect(air.enabled).toBe(true);
       expect(air.rgb).toBeGreaterThan(110);
       expect(air.swan).toBe('arriving');
@@ -73,7 +79,7 @@ test.describe('Painted pond',()=>{
       expect(target.x).toBeCloseTo(600-.04*Math.min(1200,width<=540 ? 800 : 1200),-2);
       expect(Math.abs(target.y-408)).toBeLessThan(42);
       await page.locator('#restart-button').click();
-      expect((await run(30)).swan).toBe('arriving');
+      expect((await run(120)).swan).toBe('away');
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
       expect(errors).toEqual([]);
     });
@@ -107,7 +113,10 @@ test('Play in 2D restores the pixel swan pond and original pellet machine',async
   const result = await page.evaluate(()=>{
     const sc = window.paintedGarden;
     const sheets = ['pond-art','swan','dock-thrower','people-walking','scene-machine-empty','pellet-stock'];
-    sc.world.swan.invite(0);
+    if (sc.world.swan.phase !== 'away') throw new Error('Already invited at startup');
+    document.getElementById('debug-button')!.click();
+    document.getElementById('call-swan')!.click();
+    document.getElementById('debug-button')!.click();
     for(let i=1;i<=360;i++) sc.update(i*1000/60,1000/60);
     sc.game.step(6017,1000/60);
     return { art: sheets.every(name=>sc.textures.exists(name)), mode: sc.game.config.pixelArt,
@@ -128,5 +137,103 @@ test('Play in 2D restores the pixel swan pond and original pellet machine',async
   await expect(page.locator('#food-count')).toHaveText('0');
   await page.getByRole('link',{name:'Play in 3D'}).click();
   await expect(page.locator('#pond .painted-garden')).toBeAttached({timeout:20000});
+  expect(errors).toEqual([]);
+});
+
+test('the guide discovers each visitor separately and turns the models on its own clock', async ({page},info) => {
+  test.setTimeout(80000);
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.setViewportSize({width:1440,height:1000});
+  await page.addInitScript(()=>document.addEventListener('pond:ready',e=>{
+    window.paintedGarden = (e as CustomEvent<PondScene>).detail;
+    window.paintedGarden.game.loop.stop();
+  }));
+  await page.goto('/?pond=3d');
+  await expect(page.locator('#loading')).toBeHidden({timeout:20000});
+  const guide = page.locator('#guide-button');
+  const close = page.locator('#close-guide');
+  const cards = page.locator('canvas.species-art');
+  const world = () => page.evaluate(() => {
+    const {elapsed,paused,swan} = window.paintedGarden.world;
+    return {elapsed,paused,phase:swan.phase};
+  });
+  const signatures = () => cards.evaluateAll((items: HTMLCanvasElement[]) => items.map(c => {
+    const data = c.getContext('2d')!.getImageData(0,0,c.width,c.height).data;
+    let hash = 0;
+    for (const byte of data) hash = Math.imul(hash, 31) + byte | 0;
+    return hash;
+  }));
+  await page.locator('#assist-button').click();
+  await page.locator('#debug-button').click();
+  await guide.click();
+  await expect(cards).toHaveCount(6);
+  await close.click();
+  await expect.poll(async () => (await world()).paused).toBe(false);
+
+  // The actual hidden turtle eats, putting the swan on its normal delay.
+  await page.evaluate(()=>{
+    const sc = window.paintedGarden;
+    const a = sc.world.animals.find(a => a.profile.kind === 'turtle')!;
+    const point = {x:a.x,y:a.y};
+    sc.world.food = [{...point,origin:point,target:point,id:100,throwId:100,amount:.2,age:2,
+      phase:'water',flightTime:1,flightDuration:1,height:0,launchHeight:0,releaseAt:0,
+      arcScale:1,lucky:false,bonusClaimed:false}];
+    sc.update(100,50);
+  });
+  expect((await world()).phase).toBe('waiting');
+  await guide.click();
+  await expect(cards).toHaveCount(7);
+  await expect(page.locator('[data-species="musk-turtle"]')).toBeVisible();
+  await expect(page.locator('[data-species="swan"]')).toHaveCount(0);
+  await close.click();
+  await expect.poll(async () => (await world()).paused).toBe(false);
+  await page.locator('#call-swan').click();
+  await page.evaluate(()=>{
+    const sc = window.paintedGarden;
+    for(let i=1;i<=100;i++) sc.update(100+i*50,50);
+    sc.game.step(5150,50);
+  });
+  await expect(page.locator('#call-swan')).toBeDisabled();
+  await guide.click();
+  await expect(cards).toHaveCount(8);
+  const frozen = await world();
+  expect(frozen).toMatchObject({paused:true,phase:'visiting'});
+  const before = await signatures();
+  expect(before.every(Boolean)).toBe(true);
+  await expect.poll(async () => (await signatures()).every((v,i)=>v!==before[i])).toBe(true);
+  expect(await world()).toEqual(frozen);
+  await page.locator('#guide-rotation').click();
+  const stopped = await signatures();
+  await page.locator('#guide-dialog').screenshot({path:info.outputPath('guide.png')});
+  expect(await signatures()).toEqual(stopped);
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await world()).paused).toBe(false);
+
+  await page.locator('#restart-button').click();
+  await expect(page.locator('#call-swan')).toBeEnabled();
+  await page.locator('#pause-button').click();
+  await guide.click();
+  await expect(cards).toHaveCount(8);
+  await close.click();
+  await expect(page.locator('#guide-dialog')).toBeHidden();
+  expect(await world()).toMatchObject({paused:true,phase:'away'});
+
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.locator('#pond-mode').click();
+  await expect(page.locator('#loading')).toBeHidden({timeout:25000});
+  await guide.click();
+  await expect(cards).toHaveCount(8);
+  await expect(page.locator('#guide-rotation')).toHaveText('Rotate animals');
+  const pixels = await signatures();
+  expect(pixels.every(Boolean)).toBe(true);
+  await page.locator('#guide-dialog').screenshot({path:info.outputPath('pixel-guide.png')});
+  expect(await signatures()).toEqual(pixels);
+  await page.locator('#guide-rotation').click();
+  await expect.poll(async () => (await signatures()).every((v,i)=>v!==pixels[i])).toBe(true);
+  await page.setViewportSize({width:390,height:844});
+  await page.locator('[data-species="swan"]').scrollIntoViewIfNeeded();
+  await expect(page.locator('#close-guide')).toBeInViewport();
+  expect(await page.locator('#species-grid').evaluate(el=>el.scrollWidth <= el.clientWidth)).toBe(true);
   expect(errors).toEqual([]);
 });

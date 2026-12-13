@@ -30,7 +30,7 @@ export const SPECIES: AnimalProfile[] = [
   { ...ANIMAL_BASELINE, id: 'gull', name: 'Cheeky gull', kind: 'bird', texture: 'gull', movement: 'sweep', speed: 68, vision: 310, bite: 1, chew: 0.9, turnRate: 3, size: 50, count: 4, flight: { minDistance: 100, maxDistance: 520, speed: 330, height: 52, flapRate: 6 }, description: 'Quick to take wing for distant crumbs, then glides down to snatch them at the water.' },
   { ...ANIMAL_BASELINE, id: 'coot', name: 'Little coot', kind: 'bird', texture: 'coot', movement: 'drift', speed: 38, vision: 150, bite: 0.45, chew: 1.8, size: 42, count: 5, flight: { minDistance: 150, maxDistance: 260, speed: 230, height: 26, flapRate: 11 }, description: 'Quietly paddles and drifts near the edge, with an occasional low flight for a tempting crumb.' },
 ];
-// A quiet extra resident, deliberately absent from the field guide's SPECIES list.
+// The field guide reveals this extra resident after its first meal.
 export const MUSK_TURTLE: AnimalProfile = {
   ...ANIMAL_BASELINE, id: 'musk-turtle', name: 'Musk turtle', kind: 'turtle', texture: 'musk-turtle',
   movement: 'amble', speed: 18, vision: 105, bite: 0.4, chew: 5.4, turnRate: 1.1, size: 48, count: 1,
@@ -62,6 +62,16 @@ export interface Animal extends Point, AnimalEnergy {
   favoriteHabit: IdleHabit; habitSide: number; habitTempo: number; habitIntensity: number;
   nextIdleAt: number; idle: IdleAction | null;
 }
+// A neutral pose for both spawning and posing a specimen in the field guide.
+export function createAnimal(profile: AnimalProfile, id: number, position: Point): Animal {
+  return {
+    ...position, ...createAnimalEnergy(), id, profile, destination: { ...position }, heading: 0,
+    chewLeft: 0, meal: null, surfaceLeft: 0, surfaceDuration: TURTLE_SURFACE_SECONDS,
+    state: 'roaming', moving: false, school: -1, phase: 0, altitude: 0, flight: null, flightChoices: {},
+    favoriteHabit: 'linger', habitSide: 1, habitTempo: 1, habitIntensity: 1, nextIdleAt: Infinity, idle: null,
+  };
+}
+
 // Small body cores leave fins, tails, and feathers free to overlap naturally.
 export function animalCollisionRadius(animal: Animal): number {
   return animal.profile.size * (animal.profile.kind === 'fish' ? 0.14 : animal.profile.kind === 'turtle' ? 0.18 : 0.2);
@@ -156,7 +166,8 @@ export class PondSimulation {
         const point = school >= 0
           ? { x: schoolCenter.x + (this.random() - 0.5) * 50, y: schoolCenter.y + (this.random() - 0.5) * 30 }
           : this.randomPoint(profile.kind === 'bird' ? 0.65 : 0, 0.92);
-        this.animals.push({ ...point, ...createAnimalEnergy(), id: this.nextAnimalId++, profile, destination: this.randomPoint(), heading: this.random() * Math.PI * 2, chewLeft: 0, meal: null, surfaceLeft: 0, surfaceDuration: TURTLE_SURFACE_SECONDS, state: 'roaming', moving: false, school, phase: this.random() * Math.PI * 2, altitude: 0, flight: null, flightChoices: {}, favoriteHabit: 'linger', habitSide: 1, habitTempo: 1, habitIntensity: 1, nextIdleAt: Infinity, idle: null });
+        this.animals.push({ ...createAnimal(profile, this.nextAnimalId++, point), school,
+          destination: this.randomPoint(), heading: this.random() * Math.PI * 2, phase: this.random() * Math.PI * 2 });
         if (school >= 0 && !this.schools.has(school)) this.schools.set(school, this.randomPoint());
       }
     }
@@ -373,11 +384,8 @@ export class PondSimulation {
   private arriveSwan(): void {
     const arrival = this.swan.beginArrival(this.elapsed, POND);
     if (!arrival) return;
-    const animal: Animal = { ...arrival.origin, ...createAnimalEnergy(), id: this.nextAnimalId++, profile: SWAN,
-      destination: { ...arrival.destination }, heading: 0, chewLeft: 0, meal: null,
-      surfaceLeft: 0, surfaceDuration: 0, state: 'flying', moving: true, school: -1,
-      phase: 0, altitude: SWAN.flight!.height, flight: null, flightChoices: {},
-      favoriteHabit: 'linger', habitSide: 1, habitTempo: 1, habitIntensity: 1, nextIdleAt: Infinity, idle: null };
+    const animal: Animal = { ...createAnimal(SWAN, this.nextAnimalId++, arrival.origin),
+      destination: { ...arrival.destination }, surfaceDuration: 0, state: 'flying', moving: true, altitude: SWAN.flight!.height };
     this.initializeHabits([animal]);
     this.swan.animalId = animal.id;
     this.animals.push(animal);

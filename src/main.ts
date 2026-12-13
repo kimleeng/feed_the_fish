@@ -4,7 +4,7 @@ import { spatialCanvas } from './pond3d/scene.ts';
 import { createPixelPond, PixelScene } from './pixel-game.ts';
 import { pixelControls, pixelFill } from './pixel-art.ts';
 import { animalAtlas, animalFrame } from './appearance.ts';
-import { SPECIES } from './simulation.ts';
+import { FieldGuide } from './field-guide.ts';
 import { portrait as paintPortrait } from './garden.ts';
 import { COIN_PRICE, THROWS_PER_COIN, type VendingPhase } from './vending.ts';
 import { LUCKY_BONUS_POINTS } from './throws.ts';
@@ -15,6 +15,8 @@ import { PondMusic } from './music.ts';
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const guide = element<HTMLDialogElement>('guide-dialog');
+const fieldGuide = new FieldGuide();
+const callSwan = element<HTMLButtonElement>('call-swan');
 const machine = element<HTMLDialogElement>('machine-dialog');
 const params = new URLSearchParams(location.search);
 const mode = params.get('pond') ?? document.body.dataset.pond;
@@ -67,9 +69,30 @@ element('debug-button').addEventListener('click', () => {
   try { localStorage.setItem('feed-the-fish-debug', debugMode ? 'on' : 'off'); } catch { /* Storage is optional. */ }
 });
 
+function updateSwanControl() {
+  const { swan, elapsed, paused } = pond.world;
+  const called = swan.arrivesAt !== null && swan.arrivesAt <= elapsed;
+  callSwan.disabled = swan.phase !== 'away' && (swan.phase !== 'waiting' || called);
+  const message = {
+    away: 'Away',
+    waiting: called ? (paused ? 'Called · resume to see the arrival' : 'Called') : 'On the way · call to skip the wait',
+    arriving: 'Flying in',
+    visiting: 'On the pond',
+    departing: 'Flying away',
+  }[swan.phase];
+  const status = element('swan-status');
+  if (status.textContent !== message) status.textContent = message;
+}
+callSwan.addEventListener('click', () => {
+  if (!debugMode || !pond?.ready) return;
+  pond.world.swan.invite(pond.world.elapsed);
+  updateSwanControl();
+});
+
 function updateDebugMetrics(state: PondState): void {
   const metrics = state.debug;
   if (!debugMode || !metrics) return;
+  updateSwanControl();
   const amount = (value: number) => Number(value.toFixed(2)).toString();
   element('debug-clock').textContent = `${state.paused ? 'Paused' : 'Live'} · ${metrics.elapsed.toFixed(1)}s`;
   element('debug-fps').textContent = `${Math.round(metrics.fps)} FPS`;
@@ -122,15 +145,6 @@ const money = (amount: number) => amount + ' kr';
 function updateBest(): void { element('best-score').textContent = best > 0 ? 'Most kindness: ' + best + ' points' : 'A lovely place to begin'; }
 updateBest();
 
-element('species-grid').innerHTML = SPECIES.map(profile =>
-  '<article class="species-card"><img class="species-art" data-species="' + profile.id + '" alt=""><div class="species-kind">' +
-  (profile.kind === 'fish' ? 'LISTENS FOR THE SPLASH' : 'WATCHES THE THROW') +
-  '</div><h3>' + profile.name + '</h3><p>' + profile.description +
-  '</p><div class="species-traits"><span>PACE <strong>' +
-  (profile.speed < 40 ? 'Unhurried' : profile.speed > 70 ? 'Very quick' : 'Steady') +
-  '</strong></span><span>CHEW <strong>' + profile.chew + 's</strong></span></div></article>'
-).join('');
-
 function openMachine(): void {
   if (!pond?.ready || machine.open) return;
   if (guide.open) guide.close();
@@ -174,12 +188,9 @@ document.addEventListener('pond:ready', event => {
   }
   scene.setDebugMode(debugMode);
   updateMachineFill(scene.world.machine.fillFraction);
-  for (const profile of SPECIES) {
-    const portrait = document.querySelector<HTMLImageElement>('[data-species="' + profile.id + '"]')!;
-    portrait.src = pixel ? scene.textures.getBase64(animalAtlas(profile.kind), animalFrame(profile.texture, 'e'))
-      : paintPortrait(scene.world.animals.find(a => a.profile === profile)!);
-  }
-  const carpPortrait = document.querySelector<HTMLImageElement>('[data-species="koi"]')!.src;
+  const carp = scene.world.animals.find(a => a.profile.id === 'koi')!;
+  const carpPortrait = pixel ? scene.textures.getBase64(animalAtlas(carp.profile.kind), animalFrame(carp.profile.texture, 'e'))
+    : paintPortrait(carp);
   for (const icon of document.querySelectorAll<HTMLElement>('.brand-fish')) {
     icon.style.backgroundImage = `url(${carpPortrait})`;
     icon.style.backgroundSize = 'contain';
@@ -197,12 +208,15 @@ document.addEventListener('pond:dispensed', () => {
 });
 
 element('guide-button').addEventListener('click', () => {
+  if (!pond?.ready || guide.open) return;
   pausedForGuide = !pond.world.paused;
   if (pausedForGuide) pond.togglePause();
   guide.showModal();
+  fieldGuide.open(pond);
 });
 element('close-guide').addEventListener('click', () => guide.close());
 guide.addEventListener('close', () => {
+  fieldGuide.close();
   if (pausedForGuide && pond.world.paused) pond.togglePause();
   pausedForGuide = false;
 });
@@ -281,6 +295,7 @@ const phaseText: Record<VendingPhase, string> = {
 };
 document.addEventListener('pond:state', event => {
   const state = (event as CustomEvent<PondState>).detail;
+  fieldGuide.observe(pond.world);
   updateDebugMetrics(state);
   music?.setPlaying(soundOn && !state.paused && !document.hidden);
   element('food-count').textContent = String(state.handfuls);

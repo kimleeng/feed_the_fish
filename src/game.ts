@@ -88,7 +88,6 @@ export class PondScene extends Phaser.Scene {
     if (this.renderer2d.volume && this.opening) {
       this.world = new PondSimulation(359);
       this.world.crowd.openPromenade();
-      this.world.swan.invite(.35);
       this.renderer2d.advance(0);
     }
     this.createPelletMachine();
@@ -163,7 +162,6 @@ export class PondScene extends Phaser.Scene {
     this.tweens.killAll(); this.effects.clear(true, true);
     this.world = new PondSimulation();
     this.singleFrame = false;
-    if (this.renderer2d.volume && this.opening) this.world.swan.invite(.35);
     if (this.walkReview) this.world.crowd.startWalkReview();
     this.renderer2d.advance(0);
     this.lastServings = 0;

@@ -56,9 +56,8 @@ export function carp(mesh: Loom, a: Animal, p: Stroke, time: number) {
       mesh.point(x, -2 - 2 * t + x * sin(pitch), curve(x) + side * (5 + t * 11 * spread),
         363 - t * 46, v - 13 + 26 * t + (s - .5) * 12, 0xffecc9);
     });
-    if (!young) {
-      mesh.oval(32, 2.3 + 32 * sin(pitch), side * 5.75, 1.6, 1.7, .85, 0x321f1d, undefined, 3);
-    }
+    const eye = young ? 1.3 : 1.6;
+    mesh.oval(32, 2.1 + 32 * sin(pitch), side * (young ? 4.1 : 5.45), eye, eye, .85, 0x321f1d, undefined, 4);
   }
   if (surfacing > .05) {
     const open = .5 + .5 * sin(time * 16);
@@ -74,14 +73,33 @@ export function turtle(mesh: Loom, a: Animal, p: Stroke, time: number, debug: bo
   const d = debug ? 4 : 42 * (1 - air);
   mesh.place(a.x, a.y - d, LENGTHS['musk-turtle'] * perspective(a.y) / 100, p.heading, -d);
   mesh.use('fish-turtle', 380, 380);
-  mesh.surface(12, 16, (t, s) => {
+  // The domed shell has a shallow underside. Leave room for the legs to
+  // sweep below its rim and keep the markings on the upper surface.
+  mesh.surface(16, 24, (t, s) => {
     const r = sin(t * PI), z = r * sin(s * TAU), x = r * cos(s * TAU);
-    mesh.point(-9 + x * 39, cos(t * PI) * 21 - 8, z * 30, 188 + x * 118, 127 + z * 94);
+    const h = cos(t * PI);
+    mesh.point(-9 + x * 39, h * (h > 0 ? 21 : 8) - 8, z * 30,
+      186 + x * 117, 127 + z * 94, 0xffffff, h > 0 ? 1 : .72);
   });
-  for (const side of [1, -1]) for (const end of [-1, 1]) {
-    const paddle = sin(p.phase + (end * side > 0 ? 0 : PI)) * 4;
-    mesh.oval(23 * end + paddle, -7, side * 24, 8, 6, 13, 0xffffff, [232,278,34,41]);
+  const head = 3 + 2 * sin(time * 2);
+  mesh.oval(34, head, 0, 19, 10, 11, 0xffffff, [16,285,88,39], 12);
+  for (const side of [1, -1]) {
+    mesh.oval(43, head + 3.3, side * 8.6, 2.9, 2.8, 1.9, 0xd4ab60);
+    mesh.oval(43.4, head + 3.5, side * 9.5, 2.1, 2.1, 1.7, 0x231e1a);
+    mesh.oval(44, head + 4.4, side * 10.85, .6, .6, .45, 0xfff9da, undefined, 3);
+    for (const end of [-1, 1]) {
+      const beat = p.phase + (end * side > 0 ? 0 : PI);
+      const root = end > 0 ? 13 : -29;
+      const sweep = end * 9 + sin(beat) * 7;
+      // Opposite feet recover together. Keep the shoulder underneath the shell.
+      mesh.surface(9, 10, (t, s) => {
+        const r = sin(PI * t) ** .45, across = cos(s * TAU) * r;
+        const x = root + sweep * t + across * 8;
+        const y = -8 - t * (8 + 4 * cos(beat)) + sin(s * TAU) * r * (6 - 3 * t);
+        const z = 12 + 29 * t - across * sweep * .25;
+        mesh.point(x, y, z * side, 246 + 15 * t + 10 * across, 282 + 42 * t);
+      });
+    }
   }
-  mesh.oval(34, 3 + 2 * sin(time * 2), 0, 19, 10, 11, 0xffffff, [16,285,88,39], 9);
   return air;
 }

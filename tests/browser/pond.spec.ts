@@ -645,8 +645,10 @@ test('visible fish sit beneath the water surface and the guide shows every resid
 
   await openGuide(page);
   await expect(page.getByRole('heading', { name: 'Little coot' })).toBeVisible();
-  expect(await page.locator('.species-art').evaluateAll(images =>
-    images.every(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
+  await expect(page.locator('.species-art')).toHaveCount(6);
+  expect(await page.locator('canvas.species-art').evaluateAll((cards: HTMLCanvasElement[]) =>
+    cards.every(canvas => canvas.getContext('2d')!.getImageData(0,0,canvas.width,canvas.height)
+      .data.some((value, i) => i % 4 === 3 && value > 0)))).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('swimming-field-guide.png'), fullPage: true });
 });
 

@@ -178,3 +178,22 @@ test('the invitation and route use independent randomness, and delay endpoints s
   assert.deepEqual(invited.nextThrow, ordinary.nextThrow);
   assert.deepEqual(invited.food, ordinary.food);
 });
+
+test('a debug call can skip a pending wait and cannot queue another swan', () => {
+  const { pond, turtle } = quietPond();
+  feedTurtle(pond, turtle);
+  pond.paused = true;
+  pond.swan.invite(pond.elapsed);
+  advance(pond, 1);
+  assert.equal(pond.swan.phase, 'waiting');
+  pond.paused = false;
+  pond.step(.05);
+  assert.equal(pond.swan.phase, 'arriving');
+  const swan = pond.animals.find(a => a.profile === SWAN)!;
+  pond.swan.invite(pond.elapsed);
+  advance(pond, 16);
+  assert.equal(pond.swan.phase, 'visiting');
+  assert.equal(pond.swan.animalId, swan.id);
+  assert.equal(pond.swan.arrivesAt, null);
+  assert.equal(pond.animals.filter(a => a.profile === SWAN).length, 1);
+});

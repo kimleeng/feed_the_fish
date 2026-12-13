@@ -53,6 +53,9 @@ try {
     const missing = names.filter(key=>!scene.textures.exists(key) || scene.textures.get(key).getSourceImage().naturalWidth<100);
     if (missing.length) throw new Error('Missing 3D paintings: '+missing.join(', '));
     if (!window.scene.renderer2d.volume) throw new Error('Chromium needs WebGL 2 for the 3D review.');
+    if (scene.world.swan.phase !== 'away') throw new Error('A new visit should start without a swan');
+    // Stage the review flight explicitly. Normal visits wait for a turtle bite.
+    scene.world.swan.invite(.35);
     const canvas = document.createElement('canvas');
     canvas.width = scene.game.canvas.width;
     canvas.height = scene.game.canvas.height;
@@ -95,14 +98,42 @@ try {
     throws:scene.world.handfuls, fishFood:scene.world.fishFood, birdFood:scene.world.birdFood,
   })));
   if (!movie) {
+    // The movie stages a swan visit without feeding the turtle. Place a
+    // sunken pellet under its nose to check the second discovery as well.
+    await page.evaluate(()=>{
+      const {world} = scene;
+      const {x,y} = world.animals.find(a=>a.profile.kind==='turtle');
+      world.food.push({ x,y,origin:{x,y},target:{x,y},id:100,throwId:100,amount:.2,age:2,
+        phase:'water',flightTime:1,flightDuration:1,height:0,launchHeight:0,releaseAt:0,
+        arcScale:1,lucky:false,bonusClaimed:false });
+      scene.game.step(13000,50);
+      if (!world.turtleFood) throw new Error('The turtle missed its meal');
+    });
+    await page.locator('#assist-button').click();
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.locator('#guide-button').click();
+    const captureGuide = async name => {
+      const visible = await page.locator('canvas.species-art').evaluateAll(cards => cards.length===8 &&
+        cards.every(card=>{
+          const bytes = card.getContext('2d').getImageData(0,0,card.width,card.height).data;
+          return !bytes[3] && bytes.some((b,i)=>i%4===3 && b>127);
+        }));
+      if (!visible) throw new Error('Expected eight visible guide animals on a transparent ground');
+      await page.locator('#guide-dialog').screenshot({path:join(output,name+'.jpg'),quality:96});
+      await page.locator('#close-guide').click();
+    };
+    await captureGuide('field-guide');
+    await page.emulateMedia({reducedMotion:'no-preference'});
     await page.locator('#pond-mode').click();
     await page.waitForURL(path+'?pond=classic');
     await page.waitForFunction(()=>window.scene?.ready);
+    await page.locator('#debug-button').click();
+    await page.locator('#call-swan').click();
+    await page.locator('#debug-button').click();
     const classic = await page.evaluate(()=>{
       if (!scene.textures.exists('pond-art') || !scene.textures.exists('swan') || scene.renderer2d || !scene.game.config.pixelArt) {
         throw new Error('Play in 2D did not open the sprite game');
       }
-      scene.world.swan.invite(.1);
       scene.buyPellets();
       for (let i=1;i<=360;i++) {
         if (i===250) scene.scatter({x:390,y:405});
@@ -113,6 +144,8 @@ try {
       return scene.game.canvas.toDataURL('image/jpeg',.98).split(',')[1];
     });
     await writeFile(join(output,'pixel-pond.jpg'),Buffer.from(classic,'base64'));
+    await page.locator('#guide-button').click();
+    await captureGuide('pixel-guide');
     await page.locator('#pond-mode').click();
     await page.waitForURL(path+'?pond=3d');
     await page.waitForFunction(()=>window.scene?.renderer2d?.volume);

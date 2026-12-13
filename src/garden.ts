@@ -290,7 +290,7 @@ export class GardenRenderer extends Motion {
   }
 }
 
-// The guide and header share the same models as the live scene.
+// Static carp icon for the site header.
 export function portrait(a: Animal): string {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 240;

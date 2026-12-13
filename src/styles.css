@@ -88,6 +88,8 @@ kbd { margin-left: 5px; color: #89907e; font: 8px ui-monospace, monospace; borde
 .debug-panel { margin-top: 18px; padding: 18px; min-width: 0; background: var(--debug-surface); border: 1px solid var(--debug-border); border-radius: 9px; }
 .debug-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 15px; }
 .debug-heading h2 { margin: 0; font: normal 21px Georgia, serif; }
+.debug-swan { display: flex; align-items: center; gap: 12px; margin-top: 12px; font-size: 12px; }
+.debug-swan button { flex-shrink: 0; background: var(--green); color: #fffcef; }
 #debug-clock { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .debug-note { margin: 9px 0 16px; color: var(--muted); font-size: 11px; line-height: 1.6; }
 .debug-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 22px; margin: 0 0 18px; }
@@ -116,19 +118,34 @@ footer { display: flex; justify-content: space-between; padding: 22px 0 26px; bo
 .footer-star { color: #b19d78; margin-left: 14px; font-size: 14px; }
 dialog { border: 1px solid #e1e3d3; background: #f7f4ec; color: #38513f; border-radius: 13px; padding: 30px; box-shadow: 0 20px 100px #112f3650; max-height: 88vh; }
 dialog::backdrop { background: #193f3588; backdrop-filter: blur(5px); }
-.guide-dialog { width: min(850px, 92vw); }
+.guide-dialog { width: min(880px, 94vw); }
+.guide-dialog[open] { display: flex; flex-direction: column; }
+.guide-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 7px 0 16px; }
+.guide-heading h2 { margin: 0; }
+.guide-heading button { font-size: 12px; }
 .dialog-top { display: flex; justify-content: space-between; align-items: center; }
 .dialog-top .eyebrow { margin: 0; }
 dialog h2 { font: normal 33px Georgia, serif; margin: 16px 0 9px; letter-spacing: -.7px; }
 .dialog-description, .guide-footnote { font-size: 12px; line-height: 1.6; color: #939585; }
-.species-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin: 25px 0; }
-.species-card { padding: 18px; background: #f0eee3; border: 1px solid #e1e3d4; border-radius: 8px; }
-.species-art { display: block; width: 78px; height: 78px; margin: 0 auto 15px; object-fit: contain; }
-.species-kind { font: 6.5px ui-monospace, monospace; letter-spacing: .8px; color: #8b957b; }
-.species-card h3 { font: normal 20px Georgia, serif; margin: 8px 0; }
-.species-card p { color: #8d9381; font-size: 10px; line-height: 1.6; min-height: 48px; margin: 0; }
-.species-traits { border-top: 1px solid #dde0d0; margin-top: 15px; padding-top: 12px; display: flex; justify-content: space-between; font: 7px ui-monospace, monospace; color: #9a9e8c; }
-.species-traits strong { display: block; font: 10px "Segoe UI", sans-serif; margin-top: 5px; color: #6e805b; }
+.species-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; overflow-y: auto; overscroll-behavior: contain; }
+.species-card { display: flex; flex-direction: column; padding: 10px 17px 15px; background: #f0eee3; border: 1px solid #e1e3d4; border-radius: 8px; }
+.species-art {
+  display: block; width: min(100%, 150px); height: auto; margin: 0 auto 8px;
+  background: radial-gradient(ellipse closest-side, #cee1d6 0%, #dce5d985 72%, transparent);
+  filter: drop-shadow(0 5px 3px #2644381f);
+}
+.species-kind { font: 9px ui-monospace, monospace; letter-spacing: .7px; color: #606e58; }
+.species-card h3 { font: normal 21px Georgia, serif; margin: 6px 0; }
+.species-card p { color: #596752; font-size: 12px; line-height: 1.45; margin: 0 0 11px; }
+.species-traits { border-top: 1px solid #d5dac6; margin-top: auto; padding-top: 9px; display: flex; justify-content: space-between; font: 9px ui-monospace, monospace; color: #65715c; }
+.species-traits strong { display: block; font: 12px "Segoe UI", sans-serif; margin-top: 4px; color: #40573b; }
+@media (min-width: 930px) {
+  .guide-dialog:has(.species-card:nth-child(7)) { width: min(1050px, 94vw); }
+  .species-grid:has(.species-card:nth-child(7)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 690px) {
+  .species-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+}
 .guide-footnote { text-align: center; font-style: italic; margin-bottom: 0; }
 .text-button { background: transparent; color: #909981; font-size: 10px; padding: 7px; }
 @media (min-width: 1450px) { .site-shell { max-width: 1330px; } }
@@ -194,13 +211,14 @@ dialog h2 { font: normal 33px Georgia, serif; margin: 16px 0 9px; letter-spacing
   .tips h2 { font-size: 17px; }
   .tips p { max-width: none; font-size: 11px; }
   footer { font-size: 7px; gap: 15px; line-height: 1.5; }
-  .species-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
   dialog { padding: 20px; }
+  .guide-dialog { padding: 14px; }
   dialog h2 { font-size: 27px; }
-  .species-card { padding: 13px; }
-  .species-card h3 { font-size: 17px; }
-  .species-kind { font-size: 5.5px; }
-  .species-card p { font-size: 9px; min-height: 58px; }
+  .species-card { padding: 6px 10px 12px; }
+  .species-card h3 { font-size: 18px; }
+  .species-kind { font-size: 8px; letter-spacing: .2px; }
+  .species-card p, .species-traits strong { font-size: 11px; }
+  .species-traits { font-size: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
 

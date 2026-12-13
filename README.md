@@ -4,7 +4,11 @@
 
 For a ready-to-play copy, open [Painted pond playtest](https://github.com/kimleeng/feed_the_fish/actions/runs/49028727926). While signed in to GitHub, download **Feed-the-Fish-3D** under **Artifacts**. Extract the ZIP and open `Feed-the-Fish-3D.html` in a browser. The file contains both games and their artwork. **Play in 2D** below the pond opens the original pixel-art version with the swan. **Play in 3D** returns to the painted garden. Switching starts a fresh visit. The other downloads include stills of both games, a full-speed visit, the swan landing in slow motion and a close-up of the walkers. GitHub keeps these downloads until 12 March 2027. The offline build command below recreates the game at any time.
 
-For local development, choose **Play in 3D** below the pond, or open `/?pond=3d` on the game server. The first visit brings the swan in over the right bank. The people on the path continue on their own once the visit starts. After two meals the swan flies away. Feed the turtle to invite it back. For the original hidden arrival, use `/?pond=3d&visit=quiet`.
+For local development, choose **Play in 3D** below the pond, or open `/?pond=3d` on the game server. Both versions start without a swan. Feed the turtle to invite it, or open **Debug** and select **Call swan** to see it fly in immediately. Calling during the usual wait brings the visit forward. If the pond is paused, the flight starts when you resume. After two meals the swan flies away.
+
+Turn on **Assist mode** and open the **Field guide** to see the six familiar species. The musk turtle joins the guide when it eats for the first time. The mute swan joins when it flies into view, including on a debug call. Viewing the hidden turtle in Debug leaves its discovery for the first meal. The guide remembers both discoveries in this browser across visits and modes when local storage is available.
+
+The pond pauses while the guide is open. The 3D animals turn slowly using the same meshes as the pond. In the pixel version they cycle through their original directional sprites. Use **Pause rotation** to hold a pose and **Rotate animals** to resume. With reduced motion enabled, the animals start still.
 
 Click the red pellet machine, insert a pretend coin and click the water where you want the pellets to land. In 3D the boy keeps the sack in his left hand and throws across his body for targets to his left.
 
@@ -108,7 +112,7 @@ Animals steer around nearby bodies and gently separate when they touch. Collisio
 
 The musk turtle is a quiet homage to a pet: a domed olive-brown shell, short webbed feet, and pale stripes along its head. It ambles at about 5.4 pixels per second and approaches nearby food at 18 pixels per second. Like fish, it ignores airborne pellets and can eat food after it sinks. Each bite brings its head above the reflections for at least five seconds, extending through a longer meal and a 0.75-second dip afterward. It holds still through this peek, with a gentle rise and a little ripple. Its shell stays submerged. Turtle meals earn ordinary kindness points without increasing the different-fish count; lucky bonuses still belong to the first fish to eat a lucky pellet.
 
-The turtle stays hidden underwater between meals. During the feeding peek, its body becomes visible beneath the reflections while its raised head and a small ripple appear above them. Its body and head fade away together as it dips back underwater. Feeding and collisions continue while it is hidden. It stays out of the field guide, and pause and a new visit freeze/reset its peek along with the rest of the pond.
+The turtle stays hidden underwater between meals. During the feeding peek, its body becomes visible beneath the reflections while its raised head and a small ripple appear above them. Its body and head fade away together as it dips back underwater. Feeding and collisions continue while it is hidden. Pausing freezes the peek and a new visit resets it.
 
 ## Visiting swan
 
@@ -116,7 +120,7 @@ A real turtle bite invites a white mute swan. After **10–15 seconds** of pond 
 
 The swan enters at 390 pond pixels per second. It beats its wings about 2.2 times a second in 3D and 2.5 times a second in 2D. It raises its head and flares its wings as it slows over the last half second. On the water it glides at about 20 pixels per second between meals. It takes 0.56 seconds to accelerate back to cruising speed and stays airborne as it leaves the garden. The flight profile and timing are in `src/swan.ts`.
 
-Once the swan has flown out of view, another turtle feeding can invite it back. Feedings during the wait, arrival, visit, or departure do not postpone or queue another swan. There is at most one visitor swan, and it stays out of the field guide. The delay, flights, and meals pause with the pond; a new garden visit resets the invitation. Its food follows the ordinary bird rules, including floating pellets and no fish-only lucky bonus.
+Once the swan has flown out of view, another turtle feeding can invite it back. Feedings during the wait, arrival, visit, or departure do not postpone or queue another swan. The delay, flights, and meals pause with the pond. A new garden visit resets the invitation. Its food follows the ordinary bird rules, including floating pellets and no fish-only lucky bonus.
 
 ## Quiet habits
 

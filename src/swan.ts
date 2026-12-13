@@ -1,7 +1,7 @@
 import type { AnimalProfile, Point } from './simulation.ts';
 
 export const SWAN_ATLAS = 'swan';
-// A visiting bird, absent from the resident population and field guide.
+// A visitor, separate from the pond's permanent residents.
 export const SWAN: AnimalProfile = {
   id: 'swan', name: 'Mute swan', kind: 'bird', texture: 'swan',
   speed: 42, vision: 320, bite: 1, chew: 2.6, turnRate: 1.3,
@@ -28,7 +28,7 @@ export function swanCruiseTime(secondsFromWater: number, ramp: number): number {
 
 interface PondBounds extends Point { rx: number; ry: number }
 
-/** One repeatable visit, triggered only by a real turtle bite while away. */
+/** A turtle meal or a debug call can start one visit at a time. */
 export class SwanVisit {
   phase: SwanPhase = 'away';
   arrivesAt: number | null = null;
@@ -39,10 +39,15 @@ export class SwanVisit {
 
   constructor(random: () => number) { this.random = random; }
 
-  invite(elapsed: number): void {
+  invite(arrivesAt: number): void {
+    // A debug call can bring a pending arrival forward without queuing a second bird.
+    if (this.phase === 'waiting' && this.arrivesAt !== null) {
+      this.arrivesAt = Math.min(this.arrivesAt, arrivesAt);
+      return;
+    }
     if (this.phase !== 'away') return;
     this.phase = 'waiting';
-    this.arrivesAt = elapsed;
+    this.arrivesAt = arrivesAt;
   }
 
   noticeTurtleMeal(elapsed: number): void {

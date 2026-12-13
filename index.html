@@ -53,6 +53,10 @@
           <div class="visit-line"><p class="visit-note" id="visit-note" role="status" data-assist-only>Use the red pellet machine to fill your hand.</p><span class="spend-note">This visit <strong id="money-used">0 kr</strong></span></div>
           <section id="debug-panel" class="debug-panel" aria-labelledby="debug-title" hidden>
             <div class="debug-heading"><h2 id="debug-title">Debug mode</h2><span id="debug-clock"></span></div>
+            <div class="debug-swan">
+              <button id="call-swan" class="small-button" disabled>Call swan</button>
+              <span id="swan-status" role="status"></span>
+            </div>
             <p class="debug-note">Boost meters: gold while boosting, green when hungry, blue after a recent meal. The underwater turtle is visible.</p>
             <dl class="debug-metrics">
               <div class="debug-build"><dt>Commit</dt><dd><code id="debug-commit">__APP_COMMIT__</code><span id="debug-source-state">__APP_SOURCE_STATE__</span></dd></div>
@@ -104,8 +108,11 @@
     </dialog>
     <dialog id="guide-dialog" class="guide-dialog" aria-labelledby="guide-title">
       <div class="dialog-top"><p class="eyebrow">GET TO KNOW THE NEIGHBORS</p><button id="close-guide" class="icon-button" aria-label="Close field guide">×</button></div>
-      <h2 id="guide-title">Field guide</h2>
-      <div class="species-grid" id="species-grid"></div>
+      <div class="guide-heading">
+        <h2 id="guide-title">Field guide</h2>
+        <button id="guide-rotation" class="small-button">Pause rotation</button>
+      </div>
+      <div class="species-grid" id="species-grid" tabindex="0" role="region" aria-label="Animals in your field guide"></div>
     </dialog>
     <template id="pixel-machine">
           <div class="machine-apparatus">
