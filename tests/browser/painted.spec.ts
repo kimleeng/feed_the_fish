@@ -158,10 +158,12 @@ test('the guide discovers each visitor separately and turns the models on its ow
     const {elapsed,paused,swan} = window.paintedGarden.world;
     return {elapsed,paused,phase:swan.phase};
   });
-  const signatures = () => cards.evaluateAll((items: HTMLCanvasElement[]) => items.map(c => {
+  const silhouettes = () => cards.evaluateAll((items: HTMLCanvasElement[]) => items.map(c => {
     const data = c.getContext('2d')!.getImageData(0,0,c.width,c.height).data;
+    // Taking a screenshot can round RGB by one on translucent pixels.
+    // Hash the full alpha mask to detect pose changes across readbacks.
     let hash = 0;
-    for (const byte of data) hash = Math.imul(hash, 31) + byte | 0;
+    for (let i=3;i<data.length;i+=4) hash = Math.imul(hash, 31) + data[i] | 0;
     return hash;
   }));
   await page.locator('#assist-button').click();
@@ -199,14 +201,14 @@ test('the guide discovers each visitor separately and turns the models on its ow
   await expect(cards).toHaveCount(8);
   const frozen = await world();
   expect(frozen).toMatchObject({paused:true,phase:'visiting'});
-  const before = await signatures();
+  const before = await silhouettes();
   expect(before.every(Boolean)).toBe(true);
-  await expect.poll(async () => (await signatures()).every((v,i)=>v!==before[i])).toBe(true);
+  await expect.poll(async () => (await silhouettes()).every((v,i)=>v!==before[i])).toBe(true);
   expect(await world()).toEqual(frozen);
   await page.locator('#guide-rotation').click();
-  const stopped = await signatures();
+  const stopped = await silhouettes();
   await page.locator('#guide-dialog').screenshot({path:info.outputPath('guide.png')});
-  expect(await signatures()).toEqual(stopped);
+  expect(await silhouettes()).toEqual(stopped);
   await page.keyboard.press('Escape');
   await expect.poll(async () => (await world()).paused).toBe(false);
 
@@ -225,12 +227,12 @@ test('the guide discovers each visitor separately and turns the models on its ow
   await guide.click();
   await expect(cards).toHaveCount(8);
   await expect(page.locator('#guide-rotation')).toHaveText('Rotate animals');
-  const pixels = await signatures();
+  const pixels = await silhouettes();
   expect(pixels.every(Boolean)).toBe(true);
   await page.locator('#guide-dialog').screenshot({path:info.outputPath('pixel-guide.png')});
-  expect(await signatures()).toEqual(pixels);
+  expect(await silhouettes()).toEqual(pixels);
   await page.locator('#guide-rotation').click();
-  await expect.poll(async () => (await signatures()).every((v,i)=>v!==pixels[i])).toBe(true);
+  await expect.poll(async () => (await silhouettes()).every((v,i)=>v!==pixels[i])).toBe(true);
   await page.setViewportSize({width:390,height:844});
   await page.locator('[data-species="swan"]').scrollIntoViewIfNeeded();
   await expect(page.locator('#close-guide')).toBeInViewport();
