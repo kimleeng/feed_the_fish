@@ -1,5 +1,6 @@
 name: Painted pond playtest
 on:
+  workflow_dispatch:
   push:
     branches: [codex/painted-pond-3d]
     paths:
@@ -51,8 +52,10 @@ jobs:
           path: test-results/stills/*.jpg
           if-no-files-found: error
       - name: Capture the swan visit
+        if: github.event_name == 'push'
         run: npm run review:3d -- test-results/visit --movie
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
         with:
           name: Painted-pond-video
           path: test-results/visit/*.mp4
