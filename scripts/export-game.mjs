@@ -18,7 +18,7 @@ for (const name of readdirSync(join(dist,'assets'))) {
   }
   if (!name.endsWith('.png')) continue;
   // Preserve the registered visitor cels losslessly, including the fine lace.
-  if (name.startsWith('sunflower-') || name.startsWith('walk-')) {
+  if (name.startsWith('sunflower-') || name.startsWith('walk-') || name.startsWith('dock-')) {
     assets.set(path,'data:image/png;base64,' + readFileSync(join(dist,path)).toString('base64'));
     continue;
   }

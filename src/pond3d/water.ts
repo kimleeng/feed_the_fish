@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Animal, PondSimulation } from '../simulation.ts';
 import { Loom, paintTexture } from './mesh.ts';
 import { LENGTHS, perspective, smooth, TAU, type Stroke } from './movement.ts';
+import { glideDistance, type Glide } from './landing.ts';
 const { sin, cos } = Math;
 
 const water = `
@@ -114,14 +115,32 @@ export function shadow(m: Loom, x: number, y: number, width: number, depth: numb
   });
 }
 
+// A pair of broken brush strokes travels out from the keel. Grow the
+// trail from the splash instead of drawing a full swimming wake at impact.
+function landingWake(m: Loom, g: Glide, scale: number) {
+  const age = g.elapsed/g.duration;
+  const length = glideDistance(g, g.elapsed)/scale;
+  const foam = smooth(age/.1) * (1-smooth((age-.34)/.66));
+  for (const sign of [-1,1]) for (let i=0;i<3;i++) {
+    m.surface(28,1,(t,s) => {
+      const wave = sin(17*t + i*2.7 + sign - age*4);
+      const width = 14 + t*(21+27*age) + i*4 + wave*1.6;
+      const alpha = foam * sin(t*Math.PI)**.55 * (.64 + .32*wave) * (1-i*.25);
+      m.point(10-t*(42+length),.3,sign*(width+s*(6-i)), -1,0,i===1 ? 0xffecba : 0xc3ebdf,1,alpha);
+    });
+  }
+}
+
 export function ripples(m: Loom, a: Animal, p: Stroke, time: number, strength = 1) {
   const scale = LENGTHS[a.profile.id] * perspective(a.y) / 100;
   const flying = smooth(a.altitude / 22);
   const swimming = a.profile.kind === 'bird';
   if (swimming) shadow(m, a.x - a.altitude*.27,a.y+2,scale*74,scale*41,.79 - .55*flying,false);
-  if (flying > .99 || strength === 0) return;
+  if (flying > .99 || strength === 0 || (a.flight?.landing && a.state==='landing')) return;
   m.place(a.x,a.y,scale,p.heading);
-  const speed = (a.forwardSpeed ?? 0) / a.profile.speed;
+  if (a.glide) landingWake(m,a.glide,scale);
+  const speed = a.glide ? a.glide.exit/a.profile.speed * smooth(a.glide.elapsed/a.glide.duration)
+    : (a.forwardSpeed ?? 0) / a.profile.speed;
   const glint = swimming ? 0xffe8a7 : 0xffd791;
   for (let i=0;i<3;i++) {
     const life = (i / 3 + (time * .65 + a.phase) % 1) % 1;

@@ -14,7 +14,7 @@ The pond pauses while the guide is open. The 3D animals turn slowly using the sa
 
 Click the red pellet machine, insert a pretend coin and click the water where you want the pellets to land. In 3D the boy holds the sack in his left hand and releases the pellets from his right. For targets to his left, he follows through across his chest.
 
-**Paint study** starts on in 3D. It changes the boy and all twelve passersby. Pause as the walkers go by and switch it off and on to compare the same instant. Watch the opening pair exchange a glance, or throw pellets near the rail and see how the walkers respond. The button changes their appearance and movement without restarting the visit.
+**Paint study** starts on in 3D. It changes the boy and all twelve passersby. Pause as the boy throws or the walkers go by and switch it off and on to compare the same instant. The walkers look ahead until they stop to watch the pond.
 
 | Control | Action |
 | --- | --- |
@@ -27,14 +27,15 @@ The 3D mode needs WebGL 2. Browsers without it open the original pixel pond auto
 
 ### How the scene works
 
-Three.js draws the fixed-camera scene. Phaser handles the feeding controls, pellet flight and interface. The plants, buildings and pavement use the existing garden painting. The dispenser and keeper use their original paintings on depth-tested surfaces. The passersby use whole painted poses. The boy and animals have textured meshes.
+Three.js draws the fixed-camera scene. Phaser handles the feeding controls, pellet flight and interface. The plants, buildings and pavement use the existing garden painting. The dispenser and keeper use their original paintings on depth-tested surfaces. The passersby and the boy use whole painted poses. The animals have textured meshes.
 
 - `src/pond3d/movement.ts` converts between screen directions and the ground plane. Birds line up before takeoff. Swimming animals slow through a turn.
+- `landing.ts` carries a bird's speed across touchdown. The swan coasts beyond its splash point and settles into a paddle. A duck, gull or coot lands short of its food and glides the remaining distance within the original time allowed for the flight.
 - `pond3d/swan.ts` shapes the breast, neck and head with a continuous curve and anchors the bill to the skull. `pond3d/birds.ts` moves the shoulder, wrist and tips of each wing. `fish.ts` carries a kick down the spine into the tail.
 - `water.ts` combines the garden, submerged animals and a reflection of the flock. Depth changes how clearly the fish show through the water.
 - `promenade.ts` and `sunflower.ts` select full-body paintings by distance travelled. Each walker faces along the path through two steps, turns towards the rail and settles into a pose. Visitors can react to feeding and have individual gestures such as tipping a hat or pointing across the water.
 - `cel.ts` places each drawing on a depth-tested plane and anchors the shoes to the paving. Each `walk-*.png` sheet has eight profile drawings, four stages of the turn and four gesture drawings. The upright heights and shoe positions are in `registration.ts`. The two sunflower sheets use their original layout. Offline exports preserve all these PNGs losslessly.
-- `boy.ts` holds each throw pose for a hand-timed interval. The wrist and pellet trajectory share one release point. `oils.ts` adds brush texture to his clothes and curls.
+- `feeder-poses.ts` times the boy's idle gestures, wind-up and follow-through. The five `dock-*.png` sheets share a boot baseline. Each release uses the painted palm position to start the pellet trajectory.
 - Turning off Paint study in 3D switches back to the articulated figures in `walk.ts`, `visitors.ts` and `tailor.ts`.
 
 The [playtest workflow](https://github.com/kimleeng/feed_the_fish/actions/workflows/painted-pond.yml) builds these downloads for game changes on `codex/painted-pond-3d`. It has read-only repository access.

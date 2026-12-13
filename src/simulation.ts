@@ -8,7 +8,9 @@ import { WindSimulation } from './wind.ts';
 import { eatingDuration, type Meal } from './eating.ts';
 import { createAnimalEnergy, recordFeeding, stepAnimalBoost, type AnimalEnergy } from './animal-energy.ts';
 import { SWAN, SWAN_RAMP_SECONDS, swanCruiseTime, SwanVisit, type SwanPassage } from './swan.ts';
-import { launch, project, release, smooth, steer } from './pond3d/movement.ts';
+import { launch, project, smooth, steer } from './pond3d/movement.ts';
+import { release } from './pond3d/feeder-poses.ts';
+import { airborneDistance, glideDistance, planLanding, type Glide, type Landing } from './pond3d/landing.ts';
 
 export type AnimalKind = 'fish' | 'bird' | 'turtle';
 export type MovementPattern = 'glide' | 'meander' | 'shoal' | 'paddle' | 'sweep' | 'drift' | 'amble';
@@ -50,9 +52,11 @@ export interface BirdFlight {
   origin: Point; destination: Point; elapsed: number; duration: number;
   passage?: SwanPassage;
   runUp?: ReturnType<typeof launch>;
+  landing?: Landing;
 }
 export interface Animal extends Point, AnimalEnergy {
   yawSpeed?: number; forwardSpeed?: number;
+  glide?: Glide;
   id: number; profile: AnimalProfile; destination: Point; heading: number;
   chewLeft: number; state: 'roaming' | 'approaching' | 'chewing' | 'taking-off' | 'flying' | 'landing' | 'idle'; moving: boolean;
   meal: Meal | null;
@@ -193,7 +197,7 @@ export class PondSimulation {
     this.nextIdleAt = this.elapsed + 1.5 + this.idleRandom() * 2.5;
     if (this.animals.filter(a => a.idle).length >= 2) return;
     const available = this.animals.filter(a => IDLE_HABITS[a.profile.id] && !a.idle &&
-      !a.flight && !a.meal && !this.swan.readyToLeave(a.id) && a.chewLeft <= 0 && a.surfaceLeft <= 0 && a.nextIdleAt <= this.elapsed);
+      !a.flight && !a.glide && !a.meal && !this.swan.readyToLeave(a.id) && a.chewLeft <= 0 && a.surfaceLeft <= 0 && a.nextIdleAt <= this.elapsed);
     let choice = this.idleRandom() * available.reduce((sum, a) => sum + (a.profile.kind === 'bird' ? 3 : 1), 0);
     for (const animal of available) {
       choice -= animal.profile.kind === 'bird' ? 3 : 1;
@@ -237,7 +241,7 @@ export class PondSimulation {
     const motion = THROW_MOTIONS[plan.animation];
     const queued = this.throwQueue.at(-1);
     const facing: ThrowFacing = point.x === DOCK_POSITION.x ? queued?.facing ?? this.throwFacing : point.x < DOCK_POSITION.x ? -1 : 1;
-    const origin = this.spatial ? release(plan.animation, facing) : releaseOrigin(plan.animation, facing);
+    const origin = this.spatial ? release(plan.animation) : releaseOrigin(plan.animation, facing);
     const height = this.spatial ? DOCK_POSITION.y - origin.y : releaseHeight(plan.animation);
     const startedAt = queued ? Math.max(this.elapsed, queued.startedAt + THROW_MOTIONS[queued.animation].duration) : this.elapsed;
     const action = { ...plan, id: this.nextThrowId++, startedAt, facing };
@@ -396,9 +400,11 @@ export class PondSimulation {
     const profile = animal.profile.flight!;
     const overhead = passage ? SWAN_RAMP_SECONDS[passage] / 2 : BIRD_TAKEOFF_SECONDS + BIRD_LANDING_SECONDS;
     const runUp = this.spatial && passage !== 'arrival' ? launch(animal, destination) : undefined;
+    const seconds = distance(animal, destination) / profile.speed + overhead;
+    const landing = this.spatial && passage !== 'departure' ? planLanding(animal, destination, seconds) : undefined;
     animal.flight = {
       origin: { x: animal.x, y: animal.y }, destination: { ...destination }, elapsed: 0, passage,
-      runUp, duration: distance(animal, destination) / profile.speed + overhead + (runUp?.delay ?? 0),
+      runUp, landing, duration: (landing?.duration ?? seconds) + (runUp?.delay ?? 0),
     };
     if (!runUp) animal.heading = Math.atan2(destination.y - animal.y, destination.x - animal.x);
     animal.yawSpeed = animal.forwardSpeed = 0;
@@ -425,7 +431,14 @@ export class PondSimulation {
     const height = animal.profile.flight!.height;
     let travel = t;
     animal.moving = true;
-    if (flight.passage) {
+    if (flight.landing) {
+      const plan = flight.landing;
+      travel = airborneDistance(plan, elapsed) / distance(flight.origin, flight.destination);
+      // The feet skim the surface while the bird is still moving forwards.
+      animal.altitude = height * (flight.passage ? (1 - smooth(t)) + .62*t*t*(1-t) : Math.sin(Math.PI * t) ** 1.3);
+      animal.state = elapsed < plan.climb ? 'taking-off'
+        : duration - elapsed > plan.brake ? 'flying' : 'landing';
+    } else if (flight.passage) {
       const arriving = flight.passage === 'arrival';
       const ramp = SWAN_RAMP_SECONDS[flight.passage];
       const fromWater = arriving ? duration - elapsed : elapsed;
@@ -437,15 +450,6 @@ export class PondSimulation {
     } else {
       // The resident birds' short hops are steady, parabolic flights.
       animal.altitude = 4 * t * (1 - t) * height;
-      if (runUp) {
-        // Ease the ground speed at liftoff and touchdown, leaving a cruise
-        // in between. Both ends are tangent to the water.
-        const ramp = .23;
-        const u = Math.min(t, 1 - t);
-        const d = swanCruiseTime(u, ramp) / (1 - ramp);
-        travel = t < .5 ? d : 1 - d;
-        animal.altitude = height * Math.sin(Math.PI * t) ** 1.45;
-      }
       animal.state = elapsed < BIRD_TAKEOFF_SECONDS ? 'taking-off'
         : flight.elapsed < flight.duration - BIRD_LANDING_SECONDS ? 'flying' : 'landing';
     }
@@ -455,6 +459,28 @@ export class PondSimulation {
       animal.flight = null; animal.altitude = 0; animal.state = 'approaching'; animal.moving = false;
       if (flight.passage === 'arrival') this.swan.land();
       this.birdSplashes.push({ x: animal.x, y: animal.y, animal: animal.id, phase: 'landing' });
+      if (flight.landing) {
+        animal.glide = flight.landing.glide;
+        this.updateGlide(animal, Math.max(0, previous + dt - flight.duration));
+      }
+    }
+  }
+
+  private updateGlide(animal: Animal, dt: number): void {
+    const glide = animal.glide!;
+    const before = glideDistance(glide, glide.elapsed);
+    glide.elapsed = Math.min(glide.duration, glide.elapsed + dt);
+    const travel = (glideDistance(glide, glide.elapsed) - before) * glide.projection;
+    animal.x += Math.cos(animal.heading) * travel;
+    animal.y += Math.sin(animal.heading) * travel;
+    animal.forwardSpeed = glide.exit + (glide.entry - glide.exit) * (1 - glide.elapsed/glide.duration) ** 2;
+    animal.moving = animal.forwardSpeed > 0;
+    animal.state = 'landing';
+    if (glide.elapsed >= glide.duration) {
+      animal.glide = undefined;
+      animal.state = 'approaching';
+      // The swan's original destination was its splash point, now behind it.
+      if (animal.profile.id === SWAN.id) animal.destination = { x: animal.x, y: animal.y };
     }
   }
 
@@ -520,6 +546,11 @@ export class PondSimulation {
       if (animal.flight) {
         stepAnimalBoost(animal, this.elapsed, dt, false);
         this.updateFlight(animal, dt);
+        continue;
+      }
+      if (animal.glide) {
+        stepAnimalBoost(animal, this.elapsed, dt, false);
+        this.updateGlide(animal, dt);
         continue;
       }
       if (animal.chewLeft > 0) {

@@ -7,21 +7,11 @@ import { THROW_MOTIONS } from '../src/throws.ts';
 import { Loom } from '../src/pond3d/mesh.ts';
 import { Tailor } from '../src/pond3d/tailor.ts';
 import { promenadePlates, promenadeFigure, promenadeFrame } from '../src/pond3d/promenade.ts';
-import { toddler, paintedThrowTime } from '../src/pond3d/boy.ts';
+import { toddler } from '../src/pond3d/boy.ts';
+import { feederHeight, feederPose } from '../src/pond3d/feeder-poses.ts';
+import { DOCK_POSITION } from '../src/thrower-art.ts';
 
-// Use the real pattern contours in Node. Only the canvas readback and GPU
-// upload are unnecessary when measuring vertices in the character's frame.
 const noCanvas = () => { throw new Error('Unloaded painting'); };
-async function patterns(...names: string[]) {
-  const tailor = new Tailor(noCanvas);
-  for (const name of names) {
-    const sheet = sharp(fileURLToPath(new URL('../src/art/'+name+'.png',import.meta.url)));
-    const { data, info } = await sheet.ensureAlpha().raw().toBuffer({resolveWithObject:true});
-    tailor['plates'].set(name,{width:info.width,height:info.height,data:new Uint8ClampedArray(data),colorSpace:'srgb'});
-  }
-  return tailor;
-}
-
 class Probe extends Loom {
   points: Parameters<Loom['point']>[] = [];
   constructor(){ super(noCanvas); }
@@ -116,58 +106,58 @@ test('the full painting mirrors around the body without bending the head or sepa
   }
 });
 
-test('all painted throws respond immediately, hold the entire pose and release on the physics clock',async()=>{
-  const tailor=await patterns('handful');
-  for(const animation of ['toss','overhand','spread'] as const) for(const facing of [-1,1] as const) {
-    const w=new PondSimulation(359);
-    w.elapsed=12.234;
-    w.spatial=true;
-    w.handfuls=2;
-    w.nextThrow={animation,lucky:false};
+test('the painted boy holds whole poses, with the right hand opening at each actual release',()=>{
+  for (const animation of ['toss','overhand','spread'] as const) for (const facing of [-1,1] as const) {
+    const w = new PondSimulation(359);
+    w.elapsed = 12.234;
+    w.spatial = true;
+    w.handfuls = 2;
+    w.nextThrow = {animation,lucky:false};
     w.scatter({x:600+facing*170,y:321});
-    const action=w.currentThrow!;
-    const start=action.startedAt,launch=w.food[0].releaseAt;
-    const pose=(t:number)=>{
-      w.elapsed=t;
-      const m=new Probe();
-      const hand=toddler(m,new Probe(),tailor,w,t,.9,true);
+    const action = w.currentThrow!;
+    const start = action.startedAt, launch = w.food[0].releaseAt;
+    const pose = (t:number) => {
+      w.elapsed = t;
+      const m = new Probe();
+      const hand = toddler(m,new Probe(),new Tailor(noCanvas),w,t,1,true);
       return {hand,points:m.points};
     };
-    assert.ok(paintedThrowTime(action,start)>start);
+    assert.notEqual(feederPose(action,start,1,start),feederPose(null,start,1,start));
     assert.deepEqual(pose(start),pose(start+.035));
-    assert.ok(paintedThrowTime(action,launch-.001)<launch);
-    assert.equal(paintedThrowTime(action,launch),launch);
-    const released=pose(launch);
-    assert.deepEqual(released.hand,w.food[0].origin);
+    assert.ok(pose(launch-.001).points.length>4,'the handful stays on the palm during the wind-up');
+    const released = pose(launch);
+    assert.equal(released.points.length,4,'a single intact painting with no extra pellets');
+    for (const pellet of w.food) assert.deepEqual(released.hand,pellet.origin);
     assert.deepEqual(released,pose(launch+.04));
     assert.notDeepEqual(released.hand,pose(launch+.15).hand);
-    const samples=new Set<number>();
-    for(let i=0;i<120*THROW_MOTIONS[animation].duration;i++)samples.add(paintedThrowTime(action,start+i/120));
+    const samples = new Set();
+    for(let i=0;i<120*THROW_MOTIONS[animation].duration;i++) samples.add(feederPose(action,start+i/120,1,0));
     assert.ok(samples.size>=10 && samples.size<=14);
+    const follow = feederPose(action,launch+.21,1,0);
+    assert.equal(follow.plate==='dock-left',facing<0);
   }
 });
 
-test('both boots stay on the boards as the back heel lifts and settles',async()=>{
-  const tailor = await patterns('handful');
-  const {duration,releaseDelay} = THROW_MOTIONS.overhand;
-  for(const facing of [-1,1] as const) {
-    const w = new PondSimulation(10);
-    w.spatial = true;
-    w.handfuls = 1;
-    w.nextThrow = {animation:'overhand',lucky:false};
-    assert.ok(w.scatter({x:600+facing*171,y:320}));
-    for(const elapsed of [0,releaseDelay*.8,releaseDelay,duration*.66,duration]){
-      w.elapsed = elapsed;
-      const m = new Probe();
-      toddler(m,new Probe(),tailor,w,elapsed,1,true);
-      assert.ok(m.points.every(([,y])=>y>=-1e-6));
-      const contact = m.points.filter(([,y])=>y<1e-6);
-      for (const sign of [-1,1]){
-        const sole = contact.filter(([,,z])=>z*sign>0).map(([x])=>x);
-        assert.ok(Math.abs(Math.max(...sole)-(sign*3.2+5.2))<1e-6);
-        if(sign===-1 && elapsed===releaseDelay) assert.ok(Math.min(...sole)>0);
-        if(elapsed===duration) assert.ok(Math.min(...sole)<sign*3.2);
-      }
+test('dock paintings keep the boot baseline, transparent borders and real hand contacts',async()=>{
+  for(const name of ['rest','toss','high','sweep','left']){
+    const sheet = sharp(fileURLToPath(new URL('../src/art/dock-'+name+'.png',import.meta.url)));
+    const {info,data} = await sheet.ensureAlpha().raw().toBuffer({resolveWithObject:true});
+    assert.deepEqual([info.width,info.height],[1760,1024]);
+    const alpha = (x:number,y:number) => data[(y*info.width+x)*4+3];
+    for(let i=0;i<10;i++){
+      const left = (i%5)*352, top = Math.floor(i/5)*512;
+      for(let y=top;y<top+512;y++) assert.ok(!alpha(left,y) && !alpha(left+351,y));
+      for(let x=left;x<left+352;x++) assert.ok(!alpha(x,top) && !alpha(x,top+511));
+      for (const dx of [-45,45]) assert.ok(alpha(left+160+dx,top+494)>128,name+' boot '+i);
+    }
+    for (const animation of ['toss','overhand','spread'] as const) {
+      const action = {animation,id:0,startedAt:0,facing:1 as const,lucky:false};
+      const {releaseDelay} = THROW_MOTIONS[animation];
+      const cel = feederPose(action,releaseDelay,1,releaseDelay);
+      if (cel.plate!=='dock-'+name) continue;
+      const x = Math.round(cel.axis+(cel.palm.x-DOCK_POSITION.x)*cel.stature/feederHeight);
+      const y = Math.round(cel.sole+(cel.palm.y-DOCK_POSITION.y)*cel.stature/feederHeight);
+      assert.ok(alpha(x,y)>128 && data[(y*info.width+x)*4]>175,'release should be on the painted hand');
     }
   }
 });

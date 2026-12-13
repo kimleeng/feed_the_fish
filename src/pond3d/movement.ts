@@ -1,6 +1,4 @@
 import type { Animal, Point } from '../simulation.ts';
-import { DOCK_POSITION } from '../thrower-art.ts';
-import type { ThrowAnimation } from '../throws.ts';
 
 // One viewing angle for the entire garden. Animals steer in the horizontal XZ
 // plane. Only positions and legacy headings in the game state use screen space.
@@ -16,7 +14,7 @@ export const project = (angle: number) => Math.atan2(Math.sin(angle) * TILT, Mat
 export const perspective = (y: number) => clamp(1 + .00056 * (y - 750), .62, 1.06);
 
 export const LENGTHS: Record<string, number> = {
-  swan: 132, duck: 57, gull: 53, coot: 44, koi: 59, carp: 51, minnow: 32, 'musk-turtle': 27,
+  swan: 132, duck: 57, gull: 53, coot: 44, koi: 59, carp: 51, minnow: 32, 'musk-turtle': 39,
 };
 
 // Leave room for the shoulders and neck to anticipate the turn before
@@ -43,15 +41,6 @@ export function steer(a: Animal, desired: number, speed: number, limit: number, 
   const drive = speed * (.12 + .88 * smooth(1 - Math.abs(error) / 2.45));
   a.forwardSpeed = mix(a.forwardSpeed ?? 0, drive, -Math.expm1(-dt / inertia));
   return a.forwardSpeed * Math.hypot(Math.cos(next), Math.sin(next) * TILT);
-}
-
-// The wrist rig and the simulation use the same release pin, even when a
-// display frame straddles the release time.
-export function release(animation: ThrowAnimation, facing: number): Point {
-  // The right hand opens beside the head before the arm sweeps across
-  // the chest. The follow-through carries a leftward throw across the body.
-  const [x, height] = animation === 'overhand' ? [31, 94] : animation === 'spread' ? [39, 68] : [31, 73];
-  return { x: DOCK_POSITION.x + (facing < 0 ? 23 : x), y: DOCK_POSITION.y - height };
 }
 
 export interface Stroke {

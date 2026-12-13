@@ -1,4 +1,5 @@
 import type { Animal } from '../simulation.ts';
+import { swanCruiseTime } from '../swan.ts';
 import { restingWing, swanNeck } from './swan.ts';
 import { Loom, spline } from './mesh.ts';
 import { clamp, LENGTHS, mix, perspective, smooth, TAU, type Stroke } from './movement.ts';
@@ -6,15 +7,24 @@ const { sin, cos, PI } = Math;
 
 export function flightPose(a: Animal, reduced: boolean) {
   const f = a.flight;
+  const flare = reduced ? .65 : PI / 2;
+  if (a.glide) {
+    const t = a.glide.elapsed / a.glide.duration;
+    return { open: 1 - smooth(t/.8), beat: flare, stretch: .46 * (1 - smooth(t/.92)) };
+  }
   if (!f) return { open: 0, beat: 0, stretch: 0 };
   const time = f.elapsed - (f.runUp?.delay ?? 0);
   const left = f.duration - f.elapsed;
   const heavy = a.profile.id === 'swan';
   const up = f.passage === 'arrival' ? 1 : smooth((time + .05) / (heavy ? .42 : .22));
-  const down = f.passage === 'departure' ? 1 : smooth(left / (heavy ? .5 : .31));
-  const open = up * down;
-  const beat = reduced ? .65 : time * PI * a.profile.flight!.flapRate * (heavy ? .87 : 1) + .58;
-  return { open, beat, stretch: open * (f.passage === 'departure' ? smooth(time / .6) : smooth(left / .65)) };
+  const rate = PI * a.profile.flight!.flapRate * (heavy ? .87 : 1);
+  if (f.landing) {
+    // Time the last upstroke from contact. Spread the primaries to brake,
+    // hold them clear of the surface, then fold as the wake falls away.
+    const beat = reduced ? flare : flare - rate * swanCruiseTime(left, f.landing.brake * .65);
+    return { open: up, beat, stretch: up * (.46 + .54*smooth(left / (heavy ? .57 : .27))) };
+  }
+  return { open: up, beat: reduced ? flare : time * rate + .58, stretch: up * smooth(time / .6) };
 }
 
 // Cross sections run from tail to keel. The water cuts through the hull
@@ -166,7 +176,9 @@ export function bird(m: Loom, a: Animal, p: Stroke, time: number, reduced: boole
   const bob = sway * .8 + g('bob') * sin(t * TAU * 2) * 3;
   const tilt = sway + g('double-nod') * sin(t * TAU * 3) * 5;
   const look = .44 * p.bend + g('look-around') * .67 * a.habitSide;
-  const rise = f.open * (8 - 1.4 * sin(f.beat - 1)) + bob - dip * 2;
+  const settling = a.glide ? a.glide.elapsed/a.glide.duration : 0;
+  const impact = reduced ? 0 : -3.4 * sin(settling*TAU) * (1-settling)**2;
+  const rise = f.open * smooth(a.altitude/11) * (8 - 1.4 * sin(f.beat - 1)) + bob - dip * 2 + impact;
   const bank = .16 * p.bend + .18 * (g('shimmy') + g('foot-paddle')) * sin(t * TAU * 3);
   const scale = LENGTHS[a.profile.id] * (perspective(a.y) + a.altitude * .0011) / 100;
   m.place(a.x,a.y,scale,p.heading,a.altitude);

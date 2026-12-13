@@ -42,6 +42,7 @@ test('world headings round-trip through the same pond camera at every bearing',(
     near(delta(yaw,bearing(project(yaw))),0);
   }
   assert.ok(LENGTHS.swan > 2*LENGTHS.duck && LENGTHS.duck > LENGTHS.carp && LENGTHS.carp > LENGTHS['musk-turtle']);
+  assert.ok(LENGTHS['musk-turtle'] > LENGTHS.minnow);
 });
 
 test('a hard reversal decelerates and takes a continuous arc across the angle seam',()=>{
@@ -61,10 +62,23 @@ test('a hard reversal decelerates and takes a continuous arc across the angle se
   near(reverse(30),reverse(120),.01);
 });
 
-test('a swan lands fully folded, then lines up with the opposite bank before climbing',()=>{
+test('a swan flares, slides forward as its wings fold, then lines up with the opposite bank before climbing',()=>{
   const {pond,swan} = visit();
   assert.equal(flightPose(swan,false).open,1);
   while (swan.flight) pond.step(dt);
+  assert.equal(pond.swan.phase,'visiting');
+  assert.ok(swan.glide && swan.forwardSpeed!>160 && flightPose(swan,false).open>.99);
+  const {x,y,heading} = swan;
+  assert.equal(swan.altitude,0);
+  while (swan.glide) {
+    const speed = swan.forwardSpeed!, open = flightPose(swan,false).open;
+    pond.step(dt);
+    assert.ok(swan.forwardSpeed!<speed && flightPose(swan,false).open<=open);
+    near(swan.heading,heading);
+  }
+  assert.ok((swan.x-x)*Math.cos(heading)+(swan.y-y)*Math.sin(heading)>45);
+  near(swan.forwardSpeed!,swan.profile.speed*.48);
+  assert.equal(pond.birdSplashes.filter(s=>s.animal===swan.id && s.phase==='landing').length,1);
   assert.equal(flightPose(swan,false).open,0);
   assert.equal(swan.altitude,0);
   swan.heading = 0;
@@ -110,7 +124,7 @@ test('wrist and actual pellet launch position coincide for every throw to either
     const event = pond.currentThrow!;
     const release = event.startedAt + THROW_MOTIONS[animation].releaseDelay;
     const [,x,h] = gestureAt(event,release);
-    assert.ok(x>=20,'release must clear the hair and shoulder on the throwing side');
+    assert.ok(x>=20 || (animation==='overhand' && x>12 && h>100),'release must clear the hair or reach above it');
     if(direction<0) {
       const after = release + (THROW_MOTIONS[animation].duration-THROW_MOTIONS[animation].releaseDelay)*.22;
       assert.ok(gestureAt(event,after)[1]<x-10,'leftward follow-through crosses the chest');
