@@ -233,8 +233,42 @@ element('restart-button').addEventListener('click', () => {
   music?.newVisit();
   pond.restart();
 });
+
+const fullscreen = element('fullscreen-button');
+const root = document.documentElement;
+function setFullScreen(active: boolean) {
+  root.classList.toggle('pond-fullscreen', active);
+  const label = active ? 'Exit full screen' : 'Enter full screen';
+  fullscreen.setAttribute('aria-label', label);
+  fullscreen.title = label + ' (F)';
+  element('pond').focus({ preventScroll: true });
+}
+async function toggleFullScreen() {
+  if (document.fullscreenElement === root) {
+    await document.exitFullscreen();
+  } else if (root.classList.contains('pond-fullscreen')) {
+    setFullScreen(false);
+  } else {
+    // Keep the refill dialog in the same fullscreen document as the pond.
+    // Embedded browsers and some phones only allow filling the viewport.
+    if (document.fullscreenEnabled) {
+      try { await root.requestFullscreen(); return; }
+      catch { /* Use the in-page layout below. */ }
+    }
+    setFullScreen(true);
+  }
+}
+fullscreen.addEventListener('click', toggleFullScreen);
+document.addEventListener('fullscreenchange', () => setFullScreen(document.fullscreenElement === root));
+
 document.addEventListener('keydown', event => {
   if (guide.open || machine.open || (event.target instanceof HTMLElement && event.target.closest('input,textarea,#debug-panel'))) return;
+  if (!event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey &&
+      (event.code === 'KeyF' || (event.key === 'Escape' && root.classList.contains('pond-fullscreen')))) {
+    event.preventDefault();
+    void toggleFullScreen();
+    return;
+  }
   const control = event.target instanceof HTMLElement && event.target.closest('button,a');
   if (surface && !(pond instanceof PixelScene) && !event.altKey && !event.ctrlKey && !event.metaKey) {
     if (event.code === 'KeyP' && !event.repeat) pond.togglePause();
@@ -341,7 +375,7 @@ document.addEventListener('pond:state', event => {
   element('fish-count').textContent = String(state.fish);
   element('score').textContent = String(state.score);
   element('lucky-bonus').hidden = state.luckyBonus === 0;
-  element('lucky-bonus').textContent = '✦ Lucky kindness +' + state.luckyBonus;
+  element('lucky-bonus').textContent = 'Lucky kindness +' + state.luckyBonus;
   element('money-used').textContent = money(state.moneyUsed);
   element('machine-total').textContent = money(state.moneyUsed);
   element('machine-coins').textContent = String(state.coinsUsed);
@@ -385,5 +419,4 @@ document.addEventListener('pond:state', event => {
 element('coin-price').textContent = money(COIN_PRICE);
 element('serving-count').textContent = String(THROWS_PER_COIN);
 element('insert-coin').setAttribute('aria-label', 'Insert ' + money(COIN_PRICE) + ' coin');
-element('refill-button').querySelector('span')!.textContent = money(COIN_PRICE);
 pond = pixel ? createPixelPond() : createPond(surface);

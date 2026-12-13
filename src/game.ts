@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { fishMark, luckyPellet } from './feeding-marks.ts';
 import { configureDisplay } from './display.ts';
 import type { spatialCanvas } from './pond3d/scene.ts';
 import { GardenRenderer } from './garden.ts';
@@ -198,26 +199,6 @@ export class PondScene extends Phaser.Scene {
     }
   }
 
-  private celebrateLucky(x: number, y: number, bonus: number): void {
-    this.ripple(x, y, 0xffd575, 0.65, 44);
-    this.ripple(x, y, 0xffefb9, 0.4, 62);
-    const celebration = this.add.container(x, y).setName('lucky-celebration').setDepth(65);
-    const label = this.add.text(0, -26, `+${bonus} lucky`, {
-      resolution: 2, fontFamily: 'Georgia', fontSize: '15px', color: '#fff0b0',
-      stroke: '#527462', strokeThickness: 2,
-    }).setOrigin(0.5);
-    celebration.add(label);
-    for (let i = 0; i < 8; i++) {
-      const angle = i * Math.PI / 4;
-      const star = this.add.star(0, -5, 4, 1.8, 4, i % 2 ? 0xffd27a : 0xfff1bf);
-      celebration.add(star);
-      this.tweens.add({ targets: star, x: Math.cos(angle) * 32, y: Math.sin(angle) * 20 - 12, alpha: 0, duration: 1100, ease: 'Sine.easeOut' });
-    }
-    this.effects.add(celebration);
-    this.tweens.add({ targets: celebration, y: y - 20, alpha: 0, duration: 1800, onComplete: () => celebration.destroy() });
-    document.dispatchEvent(new CustomEvent('pond:lucky', { detail: bonus }));
-  }
-
   private message(text: string): void {
     document.querySelector('#instruction-text')!.textContent = text;
     this.time.delayedCall(2500, () => { document.querySelector('#instruction-text')!.textContent = 'Click the water or press Space to throw.'; });
@@ -266,18 +247,16 @@ export class PondScene extends Phaser.Scene {
       let pellet = this.pellets.get(food.id);
       if (!pellet) {
         const body = food.lucky
-          ? this.add.star(0, 0, 5, 2.1, 4.5, 0xffdf83).setStrokeStyle(0.7, 0xba8d3e)
+          ? luckyPellet(this, this.reducedMotion)
           : this.add.ellipse(0, 0, 5.4, 4.3, 0xe9ad5d).setStrokeStyle(.8, 0x704627).setRotation(food.id * 2.3);
         pellet = this.add.container(food.x, food.y).setName('pellet-' + food.id);
-        if (food.lucky) pellet.add(this.add.ellipse(0, 0, 14, 10, 0xffd77c, 0.22));
         pellet.add(body);
         if (!food.lucky) pellet.add(this.add.ellipse(-.7, -.85, 2.6, 1.2, 0xffefb5));
         this.pellets.set(food.id, pellet);
       }
       const airborne = food.phase === 'air';
-      const pulse = food.lucky ? 1 + Math.sin(this.world.elapsed * 5 + food.id) * 0.06 : 1;
       pellet.setPosition(food.x, food.y).setDepth(airborne ? 45 : 21).setVisible(this.world.elapsed >= food.releaseAt)
-        .setScale((airborne ? 1.1 : Math.max(0.5, food.amount)) * pulse)
+        .setScale(airborne ? 1.1 : Math.max(0.5, food.amount))
         .setAlpha(airborne || food.age <= 1.7 ? 1 : food.lucky ? 0.65 : 0.4);
     }
     for (const splash of this.world.splashes.splice(0)) this.ripple(splash.x, splash.y, 0xe4efcc, 0.55, 35, true);
@@ -287,12 +266,8 @@ export class PondScene extends Phaser.Scene {
     for (const bite of this.world.bites.splice(0)) {
       if (bite.phase === 'water') this.ripple(bite.x, bite.y, bite.kind === 'bird' ? 0xf7c187 : 0xe4f5ba);
       if (bite.kind === 'fish') {
-        if (bite.bonus > 0) this.celebrateLucky(bite.x, bite.y, bite.bonus);
-        else {
-          const heart = this.add.text(bite.x, bite.y - 15, '♥', { resolution: 2, fontFamily: 'Georgia', fontSize: '10px', color: '#fff2b9' }).setDepth(60);
-          this.effects.add(heart);
-          this.tweens.add({ targets: heart, y: heart.y - 20, alpha: 0, duration: 1600, onComplete: () => heart.destroy() });
-        }
+        if (bite.bonus > 0) this.ripple(bite.x, bite.y, 0xffd575, .6, 44);
+        fishMark(this, this.effects, bite.x, bite.y, bite.bonus, this.reducedMotion.matches);
       }
       document.dispatchEvent(new CustomEvent('pond:bite', { detail: bite.kind }));
     }

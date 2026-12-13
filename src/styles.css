@@ -36,8 +36,21 @@ h1 em { color: #859775; font-weight: normal; }
 #pond .painted-garden + canvas { position: relative; }
 .loading { position: absolute; inset: 0; background: #e9edde; display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 5; font: italic 22px Georgia, serif; }
 .loading .brand-fish { width: 100px; height: 100px; }
-.pond-hud { pointer-events: none; position: absolute; top: 20px; right: 20px; left: 20px; display: flex; align-items: flex-start; justify-content: space-between; }
-.hud-food, .hud-score { background: #fffbefef; border: 1px solid #fff9ea; outline: 1px solid #bc88365c; outline-offset: -4px; border-radius: 10px; padding: 15px 18px 13px; box-shadow: 0 3px 15px #174a3220; }
+.pond-hud { pointer-events: none; gap: 10px; position: absolute; top: 20px; right: 20px; left: 20px; display: flex; align-items: flex-start; justify-content: space-between; }
+.hud-food, .hud-score, #fullscreen-button { background: #fffbefef; border: 1px solid #fff9ea; outline: 1px solid #bc88365c; outline-offset: -4px; border-radius: 10px; padding: 15px 18px 13px; box-shadow: 0 3px 15px #174a3220; }
+#fullscreen-button { pointer-events: auto; flex: none; display: grid; place-items: center; padding: 0; width: 53px; height: 53px; color: var(--green); }
+#fullscreen-button:hover { background: #fff3d4; }
+#fullscreen-button:focus-visible { outline: 3px solid #d3975f; }
+#fullscreen-button svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+html:not(.pond-fullscreen) #fullscreen-button path:last-child, .pond-fullscreen #fullscreen-button path:first-child { display: none; }
+
+/* Keep the page in place for exit. The portrait crop always includes the dispenser. */
+.pond-fullscreen { overflow: hidden; background: #102b26; }
+.pond-fullscreen .site-shell { visibility: hidden; }
+.pond-fullscreen .pond-card {
+  visibility: visible; position: fixed; inset: 0; margin: auto; border-radius: 0;
+  width: min(100vw, 150dvh); height: min(100dvh, 125vw);
+}
 .hud-food { width: 212px; }
 .hud-label { font: 8px ui-monospace, monospace; letter-spacing: 1.5px; color: #858a72; display: block; margin-bottom: 7px; }
 .hud-food > div, .hud-score > div { display: flex; align-items: baseline; gap: 8px; }
@@ -47,7 +60,7 @@ h1 em { color: #859775; font-weight: normal; }
 .food-icon.is-lucky { filter: drop-shadow(0 0 3px #d6a74d80); }
 .food-track { height: 3px; margin-top: 12px; border-radius: 8px; overflow: hidden; background: #dedfcb; }
 .food-track span { width: 100%; height: 100%; background: #9dba84; transition: width .2s; }
-.hud-score { width: 160px; }
+.hud-score { width: 160px; margin-left: auto; }
 .best-score { font-size: 8px; color: #89907e; display: block; margin-top: 10px; }
 .lucky-bonus { display: block; margin-top: 8px; font-size: 8px; color: #9a773f; }
 .pond-location { position: absolute; bottom: 18px; left: 20px; display: flex; align-items: center; gap: 7px; color: #fff9e3; text-shadow: 0 1px 3px #1d3c25; font: 7px ui-monospace, monospace; letter-spacing: 1px; pointer-events: none; }
@@ -158,6 +171,7 @@ dialog h2 { font: normal 33px Georgia, serif; margin: 16px 0 9px; letter-spacing
   .introduction { padding: 28px 0 22px; }
   h1 { font-size: 40px; }
   .intro-copy { font-size: 11px; max-width: 210px; }
+  #fullscreen-button { width: 44px; height: 44px; }
   .pond-hud { top: 12px; right: 12px; left: 12px; }
   .hud-food { width: 178px; padding: 11px 12px; }
   .food-icon { width: 40px; height: 40px; flex-basis: 40px; }
@@ -231,7 +245,6 @@ dialog h2 { font: normal 33px Georgia, serif; margin: 16px 0 9px; letter-spacing
 .refill-button { background: #ffedc5; color: #693419; border-color: #eac280; }
 #scatter-button:enabled { color: #fff9e3; background: #1c5647; border-color: #154334; }
 .debug-button[aria-pressed="false"] { background: transparent; color: #546556; }
-.refill-button span { margin-left: 10px; font: 11px ui-monospace, monospace; }
 .visit-line { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; }
 .spend-note { white-space: nowrap; font-size: 11px; color: #697766; }
 .spend-note strong { color: #708362; margin-left: 8px; font-weight: 500; }
@@ -342,7 +355,6 @@ body[data-assist="off"] .spend-note strong { display: inline; margin-left: 8px; 
   .pond-actions { gap: 6px; justify-content: space-between; }
   .spend-note { font-size: 10px; }
   .small-button span { margin-left: 4px; }
-  .refill-button span { font-size: 10px; }
 }
 @media (max-width: 360px) {
   .small-button { padding: 6px; font-size: 10px; }

@@ -1,5 +1,5 @@
 import type { PondSimulation } from './simulation.ts';
-import { COIN_PRICE, MACHINE_CAPACITY } from './vending.ts';
+import { MACHINE_CAPACITY } from './vending.ts';
 import { pelletStockLevel } from './pellet-stock-art.ts';
 import { EMPTY_HAND_ICON } from './hand-icon.ts';
 
@@ -83,17 +83,6 @@ export function drawDispenser(c: Brush, world: PondSimulation): void {
   paintHopper(c, pelletStockLevel(world.machine.fillFraction));
   paintLid(c, world.employee.lidOpen);
   paint(c, parts.crank, 202, 424, 174, 122);
-  const plaque = new Path2D();
-  plaque.roundRect(174, 648, 150, 73, 13);
-  c.fillStyle = '#ffefbe';
-  c.strokeStyle = '#903a16';
-  c.lineWidth = 6;
-  c.fill(plaque);
-  c.stroke(plaque);
-  c.fillStyle = '#58291a';
-  c.font = 'bold 58px Georgia, serif';
-  c.textAlign = 'center';
-  c.fillText(COIN_PRICE + ' kr', 249, 705);
   c.restore();
 }
 

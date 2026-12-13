@@ -18,10 +18,14 @@ Click the red pellet machine, insert a pretend coin and click the water where yo
 
 | Control | Action |
 | --- | --- |
+| **F** or the button beside the score | Toggle full screen in either game |
+| **Esc** | Exit full screen |
 | **P** | Pause or resume |
 | **S** | Switch between full speed and quarter speed |
 | **.** | Step forward by 1/60 of a second while paused |
 | **Space** | Throw toward the last point on the pond |
+
+In full screen, tap the machine beside the dock to refill. If the browser blocks full screen, the pond expands within the current tab. A landscape screen gives the widest view of the garden.
 
 The 3D mode needs WebGL 2. Browsers without it open the original pixel pond automatically. On the web server, `/` and `/?pond=classic` both open the pixel game. The intermediate painted canvas renderer remains available at `/?pond=painted` for artwork comparisons and regression tests.
 
@@ -48,7 +52,7 @@ The original pixel game and the 3D garden share the same untimed feeding game in
 
 There is no countdown or game-over screen. Throw a little food, watch the pond, and refill whenever you like. Unused throws carry over when you buy another serving. Points credit the amount fish and the secret turtle actually eat, and the food-share meter shows the fish's share of all eaten pellets. Your best kindness score is saved in this browser.
 
-The pond opens directly with a compact hand counter, score, and feeding controls. **Assist mode** is off by default. The introduction, instructions, tips, food-share details, and field guide appear only when enabled. This lets players discover the wind and animal personalities by watching. The setting is saved in this browser when storage is available. Purchase price, serving size, and machine status remain visible in either mode.
+The pond opens directly with a compact hand counter, score, and feeding controls. **Assist mode** is off by default. The introduction, instructions, tips, food-share details, and field guide appear only when enabled. This lets players discover the wind and animal personalities by watching. The setting is saved in this browser when storage is available. The refill dialog shows the price, serving size and machine status in either mode.
 
 ## Develop
 
@@ -72,7 +76,7 @@ Click or tap the water, press **Space**, or use **Throw pellets**. A little boy 
 
 The dock character keeps their feet planted and a pellet pouch in the other hand. Three full-body motions use a quick underhand toss (60%), a raised overhand throw (30%), and a sideways spread throw (10%). Each moves through anticipation, windup, drive, open-hand release, follow-through, and recovery before returning to rest. Food releases from the actual drawn hand, at a different height for each motion. The quick toss has a short flick; the overhand throw sends pellets on a higher arc; the spread throw fans four pellets across a wider patch centered on your aim. Wind bends the airborne paths and shifts their landing points, keeping targets inside the pond. Rapid clicks reserve throws in a queue, so every animation plays. Each queued throw records its own left or right direction. In the classic game the character turns when that throw starts and keeps looking that way afterward, including with an empty hand; a throw directly ahead retains the previous direction. The hand indicator and pellet origin mirror with the character.
 
-Each throw has an independent 2% chance of containing one lucky pellet. A gold star and **LUCKY PELLET** label appear over the palm before a lucky throw, and the golden pellet glints as it travels. The first fish to nibble that pellet earns **+50 bonus points**, golden ripples, a small star celebration, and an optional soft chime. The bonus is awarded once per pellet, even when fish share it. Birds can eat lucky pellets but earn no bonus. The score includes ordinary feeding points and lucky bonuses; the food-share meter still measures food amounts.
+A tiny heart made of two petals floats up when a fish takes a bite. Each throw has an independent 2% chance of containing one lucky pellet. A glint follows it from the boy’s palm to the pond. The first fish to nibble it earns **+50 bonus points** with a golden ripple, a few sparkles and an optional soft chime. The bonus is awarded once per pellet, even when fish share it. Birds can eat lucky pellets but earn no bonus. The score includes ordinary feeding points and lucky bonuses; the food-share meter still measures food amounts.
 
 The hand icon beside **throws left** shows the next handful in one of ten shuffled layouts. Each accepted throw selects the next layout, with no repeats until the ten have been shown. Lucky handfuls alternate between two special layouts containing a golden pellet. Normal HUD refreshes, pauses, rejected throws, and refills keep the current picture. An empty hand appears when no throws remain. The icon is visible on desktop and phones.
 

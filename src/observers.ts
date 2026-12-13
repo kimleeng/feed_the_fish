@@ -115,7 +115,8 @@ export class ObserverCrowd {
     const opening = [
       { age: 'adult', look: 0, x: 92, direction: 1, lane: 780, speed: 38 },
       { age: 'kid', look: 1, x: 175, direction: 1, lane: 760, speed: 44 },
-      { age: 'adult', look: 5, x: 936, direction: -1, lane: 780, speed: 38 },
+      // Open on the planted heel of the last stride before the rail.
+      { age: 'adult', look: 5, x: 910, direction: -1, lane: 780, speed: 38 },
       { age: 'adult', look: 2, x: 1090, direction: -1, lane: 763, speed: 32 },
     ] as const;
     this.people = opening.map((model,i) => {

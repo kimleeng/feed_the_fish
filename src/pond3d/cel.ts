@@ -3,7 +3,9 @@ import type { Observer } from '../observers.ts';
 import type { Loom } from './mesh.ts';
 import { shadow } from './water.ts';
 
-export const paintedHeight = (p: Observer) => observerHeight(p)*1.42;
+// The foreground bench is about 95 units tall. The back should reach
+// an adult's hips, with the little feeder just taller than the bench.
+export const paintedHeight = (p: Observer) => observerHeight(p) * 1.14;
 export type Contact = readonly [x: number, y: number, weight: number];
 
 interface Cel {

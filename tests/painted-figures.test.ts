@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
+import { pathY } from '../src/observers.ts';
+import { paintedHeight } from '../src/pond3d/cel.ts';
 import { PondSimulation } from '../src/simulation.ts';
 import { THROW_MOTIONS } from '../src/throws.ts';
 import { Loom } from '../src/pond3d/mesh.ts';
@@ -23,6 +25,18 @@ class Probe extends Loom {
   override point(...p:Parameters<Loom['point']>){ this.points.push(p); }
 }
 
+test('the bench back reaches the hips of a painted adult and sits just below the feeder’s crown', () => {
+  const w = new PondSimulation(359);
+  w.crowd.openPromenade();
+  const bench = 95;
+  assert.ok(feederHeight > bench && feederHeight < bench * 1.2);
+  for (const p of w.crowd.people) {
+    const height = paintedHeight(p);
+    if (p.age === 'adult') assert.ok(height > bench * 1.8 && height < bench * 2.2);
+    else assert.ok(height > feederHeight && height < bench * 1.65);
+  }
+});
+
 test('a passerby stays in profile until the turn, then watches and steps back into the walk', ()=>{
   for (const age of ['adult','kid'] as const) {
     for (const [look,plate] of promenadePlates[age].entries()) for(const direction of [-1,1] as const) {
@@ -32,6 +46,7 @@ test('a passerby stays in profile until the turn, then watches and steps back in
       const p = w.crowd.people[0];
       Object.assign(p,{age,look,direction,x:750-direction*300,stop:{x:750,y:738},state:'approaching',
         watchDuration:4,watchRemaining:4,nextIdleAt:Infinity,stopRoll:0});
+      p.y = pathY(p.x, p.lane);
       w.crowd.people = [p];
       const steps = new Set<number>(), arrival:number[] = [], departure:number[] = [];
       const acting:number[] = [];

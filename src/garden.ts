@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { CanvasPass } from './canvas-pass.ts';
+import { luckyLight } from './feeding-marks.ts';
 import type { PondScene } from './game.ts';
 import { type Animal, type Point, type PondSimulation } from './simulation.ts';
 import { hasEatenRecently } from './animal-energy.ts';
@@ -19,19 +21,6 @@ import { spatialGarden, type Garden3D } from './pond3d/scene.ts';
 
 type Brush = CanvasRenderingContext2D;
 type Paint = (ctx: Brush) => void;
-
-// Phaser supplies camera transforms, input, and clipping. Each pass paints
-// the projected models in one coordinate system with no sprite atlas uploads.
-class Pass extends Phaser.GameObjects.Graphics {
-  constructor(scene: PondScene, private paint: Paint) { super(scene); }
-
-  renderCanvas(renderer: Phaser.Renderer.Canvas.CanvasRenderer, src: Pass, camera: Phaser.Cameras.Scene2D.Camera): void {
-    const ctx = renderer.currentContext;
-    if (!Phaser.Renderer.Canvas.SetTransform(renderer, ctx, src, camera)) return;
-    this.paint(ctx);
-    ctx.restore();
-  }
-}
 
 function place(ctx: Brush, p: Point, scale = 1): void {
   ctx.save();
@@ -68,7 +57,7 @@ export class GardenRenderer extends Motion {
   constructor(private pond: PondScene, mask: Phaser.Display.Masks.GeometryMask) {
     super();
     const layer = (name: string, depth: number, draw: Paint, water = false) => {
-      const pass = new Pass(pond, draw).setName(name).setDepth(depth);
+      const pass = new CanvasPass(pond, draw).setName(name).setDepth(depth);
       if (water) pass.setMask(mask);
       pond.add.existing(pass);
       return pass;
@@ -260,18 +249,9 @@ export class GardenRenderer extends Motion {
         c.fill();
       }
     }
-    if (!(action ? action.lucky : holding && w.nextThrow?.lucky)) return;
-    const offset = this.volume ? 67 : 0;
-    c.font = 'bold 11px Georgia, serif';
-    c.textAlign = 'center';
-    c.fillStyle = '#144638';
-    c.beginPath(); c.roundRect(-54, -194 + offset, 108, 21, 8); c.fill();
-    c.fillStyle = '#ffe597';
-    c.fillText(holding ? 'LUCKY PELLET' : 'LUCKY THROW', 0, -180 + offset);
-    if (holding && (this.volume || Math.abs(palm.x) > 21)) {
-      c.font = 'bold 17px Georgia, serif';
-      c.shadowColor = '#e29b1f'; c.shadowBlur = 6;
-      c.fillText('★', palm.x, palm.y + 2);
+    if (holding && (action ?? w.nextThrow)?.lucky) {
+      c.translate(palm.x, palm.y - 3);
+      luckyLight(c, w.elapsed, this.still);
     }
   }
 

@@ -33,6 +33,12 @@
             <div class="pond-hud">
               <div class="hud-food"><span class="hud-label" data-assist-only>IN YOUR HAND</span><div><canvas id="hand-icon" class="food-icon" width="160" height="160" aria-hidden="true"></canvas><strong id="food-count">0</strong><span>throws left</span></div><div class="food-track" data-assist-only><span id="food-bar" style="width:0%"></span></div></div>
               <div class="hud-score"><span class="hud-label" data-assist-only>A LITTLE KINDNESS</span><div><strong id="score">0</strong><span>points</span></div><span class="fish-total" data-assist-only><strong id="fish-count">0</strong> different fish fed</span><span id="lucky-bonus" class="lucky-bonus" hidden></span><span id="best-score" class="best-score" data-assist-only>A lovely place to begin</span></div>
+              <button type="button" id="fullscreen-button" aria-label="Enter full screen" title="Enter full screen (F)" aria-keyshortcuts="F">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/>
+                  <path d="M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5"/>
+                </svg>
+              </button>
             </div>
             <div class="pond-location" data-assist-only><span class="live-dot"></span> A TIVOLI AFTERNOON <span class="location-weather">COPENHAGEN</span></div>
             <div class="pond-instruction" data-assist-only><span class="instruction-dot"></span><span id="instruction-text">Click the water or press Space to throw.</span><kbd>SPACE</kbd></div>
@@ -49,7 +55,7 @@
               </template>
             </div>
             <div class="share-block" data-assist-only><span class="share-label">WHO GOT THE PELLETS?</span><div class="share-meter" aria-label="Share of eaten food that went to fish"><span id="share-fill"></span></div><span class="share-value"><strong id="share-value">—</strong> to the fish</span></div>
-            <div class="pond-actions"><button id="refill-button" class="small-button refill-button">Pellet machine <span>5 kr</span></button><button id="scatter-button" class="small-button" disabled>Throw pellets <span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 12 8-8M4 4h8v8"/></svg></span></button><button id="debug-button" class="small-button debug-button" aria-label="Debug mode" aria-pressed="false" aria-expanded="false" aria-controls="debug-panel">Debug</button><button id="restart-button" class="icon-button" aria-label="Begin a new visit" title="Begin a new visit">↻</button></div>
+            <div class="pond-actions"><button id="refill-button" class="small-button refill-button">Pellet machine</button><button id="scatter-button" class="small-button" disabled>Throw pellets <span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 12 8-8M4 4h8v8"/></svg></span></button><button id="debug-button" class="small-button debug-button" aria-label="Debug mode" aria-pressed="false" aria-expanded="false" aria-controls="debug-panel">Debug</button><button id="restart-button" class="icon-button" aria-label="Begin a new visit" title="Begin a new visit">↻</button></div>
           </div>
           <div class="visit-line"><p class="visit-note" id="visit-note" role="status" data-assist-only>Use the red pellet machine to fill your hand.</p><span class="spend-note">This visit <strong id="money-used">0 kr</strong></span></div>
           <section id="debug-panel" class="debug-panel" aria-labelledby="debug-title" hidden>

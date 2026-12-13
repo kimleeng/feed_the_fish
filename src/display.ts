@@ -7,7 +7,8 @@ export function configureDisplay(scene: Phaser.Scene): void {
   const resize = () => {
     const density = Math.max(parent.clientWidth / 1200, parent.clientHeight / 800) * window.devicePixelRatio;
     // Quarter steps avoid reallocating the canvas on every resize event.
-    const zoom = Phaser.Math.Clamp(Math.ceil(density * 4) / 4, 1, 2);
+    // The pixel renderer reads pointer positions directly at 1200 × 800.
+    const zoom = scene.game.config.pixelArt ? 1 : Phaser.Math.Clamp(Math.ceil(density * 4) / 4, 1, 2);
     // ENVELOP reads cached parent bounds before committing the new canvas size.
     const changed = scene.scale.getParentBounds();
     if (scene.scale.width !== 1200 * zoom) scene.scale.setGameSize(1200 * zoom, 800 * zoom);

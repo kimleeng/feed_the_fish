@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
+import { fishMark, luckyPellet } from './feeding-marks.ts';
+import { configureDisplay } from './display.ts';
 import { idlePose, usesBirdStrip } from './idles.ts';
 import { observerIdlePose } from './observer-idles.ts';
 import { PondSimulation, POND, BIRD_TAKEOFF_SECONDS, inPond, type Point } from './simulation.ts';
 import { animalAtlas, animalFrame, directionForHeading, type Direction } from './appearance.ts';
-import { COIN_PRICE } from './vending.ts';
 import { MachineEmployee, EMPLOYEE_HEIGHT } from './restocking.ts';
 import { employeeFrame } from './employee-art.ts';
 import { pelletStockLevel } from './pellet-stock-art.ts';
@@ -57,8 +58,7 @@ export class PixelScene extends Phaser.Scene {
   private thrower!: Phaser.GameObjects.Container;
   private throwerArt!: Phaser.GameObjects.Image;
   private handPellets!: Phaser.GameObjects.Container;
-  private luckyIndicator!: Phaser.GameObjects.Container;
-  private luckyLabel!: Phaser.GameObjects.Text;
+  private luckyIndicator!: Phaser.GameObjects.Graphics;
   private effects!: Phaser.GameObjects.Group;
   private machineFill!: Phaser.GameObjects.Image;
   private machineLid!: Phaser.GameObjects.Image;
@@ -88,6 +88,7 @@ export class PixelScene extends Phaser.Scene {
   }
 
   create(): void {
+    configureDisplay(this);
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     if (this.walkReview) this.world.crowd.startWalkReview();
     this.add.image(600, 400, 'pond-art').setDisplaySize(1200, 800);
@@ -133,11 +134,7 @@ export class PixelScene extends Phaser.Scene {
       event.stopPropagation();
       document.dispatchEvent(new CustomEvent('pond:machine'));
     });
-    const plaque = this.add.rectangle(0, -68, 22, 11, 0xe5d8b4).setStrokeStyle(1, 0x746b50);
-    const price = this.add.text(0, -68, `${COIN_PRICE} kr`, {
-      fontFamily: 'monospace', fontSize: '8px', color: '#344a3d',
-    }).setOrigin(0.5);
-    machine.add([image, this.machineFill, this.machineLid, plaque, price]);
+    machine.add([image, this.machineFill, this.machineLid]);
     this.updateMachine();
   }
 
@@ -189,15 +186,8 @@ export class PixelScene extends Phaser.Scene {
       this.add.rectangle(-2, 0, 2, 2, 0xa97942), this.add.rectangle(1, 1, 2, 2, 0xb98b4c),
       this.add.rectangle(0, -2, 2, 2, 0x96663d),
     ]);
-    this.luckyIndicator = this.add.container(0, -5, [
-      this.add.ellipse(0, 0, 34, 24, 0xffdb77, 0.23),
-      this.add.star(0, 0, 5, 2.4, 5.5, 0xffe494).setStrokeStyle(1, 0xd6a247),
-    ]).setName('lucky-pellet-indicator').setVisible(false);
-    this.luckyLabel = this.add.text(0, -THROWER_HEIGHT - 22, 'LUCKY PELLET', {
-      fontFamily: 'monospace', fontSize: '8px', color: '#ffebae',
-      backgroundColor: '#345a48', padding: { x: 5, y: 3 },
-    }).setOrigin(0.5).setName('lucky-pellet-label').setVisible(false);
-    this.thrower.add([shadow, this.throwerArt, this.handPellets, this.luckyIndicator, this.luckyLabel]);
+    this.luckyIndicator = luckyPellet(this, this.reducedMotion).setName('lucky-pellet-indicator').setVisible(false);
+    this.thrower.add([shadow, this.throwerArt, this.handPellets, this.luckyIndicator]);
     this.updateThrower();
   }
 
@@ -219,8 +209,7 @@ export class PixelScene extends Phaser.Scene {
     this.throwerArt.setScale(THROWER_HEIGHT / animationFrameData(this.throwerArt.frame).referenceHeight);
     const hand = { x: pose.hand.x - DOCK_POSITION.x, y: pose.hand.y - DOCK_POSITION.y };
     this.handPellets.setPosition(hand.x, hand.y).setVisible(holding);
-    this.luckyIndicator.setPosition(hand.x, hand.y - 4).setVisible(lucky).setScale(1 + Math.sin(this.world.elapsed * 4) * 0.07);
-    this.luckyLabel.setVisible(lucky || !!action?.lucky).setText(holding ? 'LUCKY PELLET' : 'LUCKY THROW');
+    this.luckyIndicator.setPosition(hand.x, hand.y - 2).setVisible(lucky);
     if (action && !holding && action.id !== this.lastRelease) {
       this.lastRelease = action.id;
       document.dispatchEvent(new CustomEvent<ThrowEvent>('pond:toss', { detail: action }));
@@ -388,26 +377,6 @@ export class PixelScene extends Phaser.Scene {
     this.tweens.add({ targets: ripple, displayWidth: radius * 2, displayHeight: radius, alpha: 0, duration: 1500, onComplete: () => ripple.destroy() });
   }
 
-  private celebrateLucky(x: number, y: number, bonus: number): void {
-    this.ripple(x, y, 0xffd575, 0.65, 44);
-    this.ripple(x, y, 0xffefb9, 0.4, 62);
-    const celebration = this.add.container(x, y).setName('lucky-celebration').setDepth(65);
-    const label = this.add.text(0, -26, `+${bonus} lucky`, {
-      fontFamily: 'Georgia', fontSize: '15px', color: '#fff0b0',
-      stroke: '#527462', strokeThickness: 2,
-    }).setOrigin(0.5);
-    celebration.add(label);
-    for (let i = 0; i < 8; i++) {
-      const angle = i * Math.PI / 4;
-      const star = this.add.star(0, -5, 4, 1.8, 4, i % 2 ? 0xffd27a : 0xfff1bf);
-      celebration.add(star);
-      this.tweens.add({ targets: star, x: Math.cos(angle) * 32, y: Math.sin(angle) * 20 - 12, alpha: 0, duration: 1100, ease: 'Sine.easeOut' });
-    }
-    this.effects.add(celebration);
-    this.tweens.add({ targets: celebration, y: y - 20, alpha: 0, duration: 1800, onComplete: () => celebration.destroy() });
-    document.dispatchEvent(new CustomEvent('pond:lucky', { detail: bonus }));
-  }
-
   private message(text: string): void {
     document.querySelector('#instruction-text')!.textContent = text;
     this.time.delayedCall(2500, () => { document.querySelector('#instruction-text')!.textContent = 'Click the water or press Space to throw.'; });
@@ -435,6 +404,7 @@ export class PixelScene extends Phaser.Scene {
     if (!this.ready) return;
     const elapsedBefore = this.world.elapsed;
     this.world.step(delta / 1000);
+    this.tweens.timeScale = this.world.paused ? 0 : 1;
     this.spawnCreatures();
     this.updateObservers();
     this.updateThrower();
@@ -556,17 +526,15 @@ export class PixelScene extends Phaser.Scene {
       let pellet = this.pellets.get(food.id);
       if (!pellet) {
         const body = food.lucky
-          ? this.add.star(0, 0, 5, 2.1, 4.5, 0xffdf83).setStrokeStyle(0.7, 0xba8d3e)
+          ? luckyPellet(this, this.reducedMotion)
           : this.add.rectangle(0, 0, 4.5, 3.2, 0xbc8b53).setStrokeStyle(0.5, 0x845933).setRotation(food.id * 2.3);
         pellet = this.add.container(food.x, food.y).setName('pellet-' + food.id);
-        if (food.lucky) pellet.add(this.add.ellipse(0, 0, 14, 10, 0xffd77c, 0.22));
         pellet.add(body);
         this.pellets.set(food.id, pellet);
       }
       const airborne = food.phase === 'air';
-      const pulse = food.lucky ? 1 + Math.sin(this.world.elapsed * 5 + food.id) * 0.06 : 1;
       pellet.setPosition(food.x, food.y).setDepth(airborne ? 45 : 21).setVisible(this.world.elapsed >= food.releaseAt)
-        .setScale((airborne ? 1.1 : Math.max(0.5, food.amount)) * pulse)
+        .setScale(airborne ? 1.1 : Math.max(0.5, food.amount))
         .setAlpha(airborne || food.age <= 1.7 ? 1 : food.lucky ? 0.65 : 0.4);
     }
     for (const splash of this.world.splashes.splice(0)) this.ripple(splash.x, splash.y, 0xe4efcc, 0.45, 35);
@@ -576,12 +544,8 @@ export class PixelScene extends Phaser.Scene {
     for (const bite of this.world.bites.splice(0)) {
       if (bite.phase === 'water') this.ripple(bite.x, bite.y, bite.kind === 'bird' ? 0xf7c187 : 0xe4f5ba);
       if (bite.kind === 'fish') {
-        if (bite.bonus > 0) this.celebrateLucky(bite.x, bite.y, bite.bonus);
-        else {
-          const heart = this.add.text(bite.x, bite.y - 15, '♥', { fontFamily: 'Georgia', fontSize: '10px', color: '#fff2b9' }).setDepth(60);
-          this.effects.add(heart);
-          this.tweens.add({ targets: heart, y: heart.y - 20, alpha: 0, duration: 1600, onComplete: () => heart.destroy() });
-        }
+        if (bite.bonus > 0) this.ripple(bite.x, bite.y, 0xffd575, .6, 44);
+        fishMark(this, this.effects, bite.x, bite.y, bite.bonus, this.reducedMotion.matches);
       }
       document.dispatchEvent(new CustomEvent('pond:bite', { detail: bite.kind }));
     }
