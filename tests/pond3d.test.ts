@@ -111,6 +111,11 @@ test('wrist and actual pellet launch position coincide for every throw to either
     const event = pond.currentThrow!;
     const release = event.startedAt + THROW_MOTIONS[animation].releaseDelay;
     const [,x,h] = gestureAt(event,release);
+    assert.ok(x>=20,'release must clear the hair and shoulder on the throwing side');
+    if(direction<0) {
+      const after = release + (THROW_MOTIONS[animation].duration-THROW_MOTIONS[animation].releaseDelay)*.22;
+      assert.ok(gestureAt(event,after)[1]<x-10,'leftward follow-through crosses the chest');
+    }
     for(const pellet of pond.food){
       near(pellet.origin.x,DOCK_POSITION.x+x);
       near(pellet.origin.y,DOCK_POSITION.y-h);

@@ -67,13 +67,13 @@ vec3 paintLight(vec3 c, vec3 n, float rim) {
   float light = dot(n,normalize(vec3(-.72,.74,-.17)));
   float broken = light+strength*(relief*.31+mark.g*.18);
   float skylight = smoothstep(-.57,.35,broken);
-  float glint = smoothstep(.47,.95,broken)*(.47+rim*1.52);
+  float glint = smoothstep(.47,.95,broken)*(.42+rim*.98);
   // Warm edges of the sunlit strokes against blue-violet half shadows.
   vec3 shade = c*vec3(.78,.78,.88)+vec3(.065,.049,.112);
   vec3 sun = c*vec3(1.13,1.055,.94)+vec3(.032,.016,.009);
   vec3 colour = mix(shade,sun,skylight);
   if(portrait) colour = mix(colour,c, .22+skin*.29);
-  colour += strength*(relief*vec3(.083,.068,.043)+mark.g*vec3(.034,.009,-.043));
+  colour += strength*(relief*vec3(.065,.055,.041)+mark.g*vec3(.031,.01,-.039));
   colour += vec3(.34,.227,.082)*glint*(1.-value*.69);
   colour += vec3(.0,.046,.054)*max(0.,-n.y);
   return colour;

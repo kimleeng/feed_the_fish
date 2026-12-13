@@ -48,10 +48,10 @@ export function steer(a: Animal, desired: number, speed: number, limit: number, 
 // The wrist rig and the simulation use the same release pin, even when a
 // display frame straddles the release time.
 export function release(animation: ThrowAnimation, facing: number): Point {
-  const [x, height] = animation === 'overhand' ? [23, 85] : animation === 'spread' ? [34, 62] : [25, 68];
-  // The boy always carries the sack in his left hand. A cross-body
-  // throw releases just ahead of his left shoulder.
-  return { x: DOCK_POSITION.x + (facing < 0 ? 11 - x * .61 : x), y: DOCK_POSITION.y - height };
+  // The right hand opens beside the head before the arm sweeps across
+  // the chest. The follow-through carries a leftward throw across the body.
+  const [x, height] = animation === 'overhand' ? [26, 85] : animation === 'spread' ? [34, 62] : [26, 68];
+  return { x: DOCK_POSITION.x + (facing < 0 ? 20 : x), y: DOCK_POSITION.y - height };
 }
 
 export interface Stroke {

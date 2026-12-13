@@ -10,7 +10,7 @@ Turn on **Assist mode** and open the **Field guide** to see the six familiar spe
 
 The pond pauses while the guide is open. The 3D animals turn slowly using the same meshes as the pond. In the pixel version they cycle through their original directional sprites. Use **Pause rotation** to hold a pose and **Rotate animals** to resume. With reduced motion enabled, the animals start still.
 
-Click the red pellet machine, insert a pretend coin and click the water where you want the pellets to land. In 3D the boy keeps the sack in his left hand and throws across his body for targets to his left.
+Click the red pellet machine, insert a pretend coin and click the water where you want the pellets to land. In 3D the boy holds the sack in his left hand and releases the pellets from his right. For targets to his left, he follows through across his chest.
 
 **Paint study** starts on in 3D. It changes the boy, the gentleman in the blue coat and the woman in the rust cardigan. Pause as the walkers go by and switch it off and on to compare the same instant. Try a throw while they are near the dock to see them look toward the water. The button changes their appearance and movement without restarting the visit.
 

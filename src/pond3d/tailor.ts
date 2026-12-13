@@ -124,9 +124,9 @@ export function garment(m: Loom, profile: Pattern, rear: Pattern,
 // This keeps the fabric continuous on both the inside and outside of a joint.
 export function limb(m: Loom, cloth: Pattern, start: Vec, joint: Vec, end: Vec,
   thickness: number, seam: number, heading: number, shade: number, stop = 1,
-  cuff?: (u: number, v: number) => Vec) {
+  cuff?: (u: number, v: number) => Vec, tint = 0xffffff) {
   const count = Math.round(stop*(cloth.rows.length-1));
-  const angle = m.painted ? Math.asin(sin(heading)) : .72*sin(heading);
+  const angle = m.painted ? heading : .72*sin(heading);
   const cu = cos(angle), su = sin(angle);
   let warp = cu, weft = su;
   const ax = (joint[0]-start[0])/seam, ay = (joint[1]-start[1])/seam, az = (joint[2]-start[2])/seam;
@@ -161,6 +161,6 @@ export function limb(m: Loom, cloth: Pattern, start: Vec, joint: Vec, end: Vec,
       const target = cuff(u,v), pin = smooth((t-.91)/.09);
       px = mix(px,target[0],pin); py = mix(py,target[1],pin); pz = mix(pz,target[2],pin);
     }
-    m.point(px,py,pz,row.x + row.radius*.94*(u*warp-v*weft),row.y,0xffffff,shade);
+    m.point(px,py,pz,row.x + row.radius*.94*(u*warp-v*weft),row.y,tint,shade);
   });
 }
