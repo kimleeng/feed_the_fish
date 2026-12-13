@@ -1,5 +1,5 @@
 import type { Observer } from '../observers.ts';
-import type { gesture } from '../people.ts';
+import type { gesture } from '../observer-idles.ts';
 import type { Loom } from './mesh.ts';
 import { mix, smooth, TILT } from './movement.ts';
 import { pathHeading, type walkingPose } from './walk.ts';

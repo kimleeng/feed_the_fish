@@ -1,6 +1,6 @@
 import { observerHeight } from '../observer-art.ts';
 import type { Observer } from '../observers.ts';
-import { gesture } from '../people.ts';
+import { gesture } from '../observer-idles.ts';
 import { portraitViews } from '../visitor-heads.ts';
 import { costumes, pins } from '../visitor-wardrobe.ts';
 import { Loom, type Vec } from './mesh.ts';
@@ -9,11 +9,16 @@ import { shadow } from './water.ts';
 import { clamp, mix, smooth, TAU, TILT } from './movement.ts';
 import { pathHeading, shoePoint, walkingPose } from './walk.ts';
 import type { Promenade } from './sunday.ts';
+import { sunflower } from './sunflower.ts';
 import { promenadeFigure, stance } from './promenade.ts';
 const { sin, cos } = Math;
 
 export function visitor(m: Loom, ground: Loom, tailor: Tailor, p: Observer, gaze: number, time: number, still: boolean,
   promenade?: Promenade) {
+  if (promenade && p.age === 'adult' && p.look === 5) {
+    sunflower(m, ground, p, time, still, promenade);
+    return;
+  }
   const heading = promenade ? stance(p,gaze) : pathHeading(p,gaze);
   const child = p.age === 'kid', older = !child && p.look === 2;
   const design = p.look + (child ? 6 : 0);

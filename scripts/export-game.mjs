@@ -17,6 +17,11 @@ for (const name of readdirSync(join(dist,'assets'))) {
     continue;
   }
   if (!name.endsWith('.png')) continue;
+  // Preserve the registered dress cels losslessly, including the fine lace.
+  if (name.startsWith('sunflower-')) {
+    assets.set(path,'data:image/png;base64,' + readFileSync(join(dist,path)).toString('base64'));
+    continue;
+  }
   const data = await sharp(join(dist,path)).webp({quality:94,alphaQuality:100,smartSubsample:true}).toBuffer();
   assets.set(path,'data:image/webp;base64,' + data.toString('base64'));
 }

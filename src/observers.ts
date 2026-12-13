@@ -114,17 +114,16 @@ export class ObserverCrowd {
     const opening = [
       { age: 'adult', look: 0, x: 92, direction: 1, lane: 780, speed: 38 },
       { age: 'kid', look: 1, x: 175, direction: 1, lane: 760, speed: 44 },
-      { age: 'adult', look: 1, x: 870, direction: -1, lane: 780, speed: 37 },
+      { age: 'adult', look: 5, x: 936, direction: -1, lane: 780, speed: 38 },
       { age: 'adult', look: 2, x: 1090, direction: -1, lane: 763, speed: 32 },
     ] as const;
     this.people = opening.map((model,i) => {
-      const stop = i === 2 ? WATCH_SPOTS[5] : i === 3 ? WATCH_SPOTS[6] : null;
-      const watching = i === 2;
+      const stop = i === 2 ? WATCH_SPOTS[4] : i === 3 ? WATCH_SPOTS[6] : null;
       return { ...observerHabits(model.age,model.look,0,this.idleRandom), ...model, id:this.nextId++,
-        y:watching ? stop!.y : pathY(model.x,model.lane), scale:1,
-        state:watching ? 'watching' : stop ? 'approaching' : 'walking',
-        velocity:watching ? 0 : model.speed, stride:.2+i*.74, stop,
-        watchDuration:9, watchRemaining:9, interest:1, quietAfter:8, stopRoll:.2, hasWatched:watching };
+        y:pathY(model.x,model.lane), scale:1,
+        state:stop ? 'approaching' : 'walking',
+        velocity:model.speed, stride:.2+i*.74, stop,
+        watchDuration:9, watchRemaining:9, interest:1, quietAfter:8, stopRoll:.2, hasWatched:false };
     });
   }
 

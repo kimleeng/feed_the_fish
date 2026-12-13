@@ -1,3 +1,4 @@
+import { gesture } from './observer-idles.ts';
 import type { Observer } from './observers.ts';
 import { visitorStep, type VisitorStep } from './visitor-gait.ts';
 import { drawVisitorHead, setVisitorHeads } from './visitor-heads.ts';
@@ -57,16 +58,6 @@ function leg(c: Brush, cloth: Outfit, walk: VisitorStep, child: boolean, side: n
   c.rotate(pitch);
   shoe(c, leg, depth, shoeHeight);
   c.restore();
-}
-
-export function gesture(p: Observer, reduced: boolean) {
-  const action = reduced || p.state !== 'watching' ? null : p.idle;
-  const t = action ? action.elapsed / action.duration : 0;
-  const weight = sin(t * PI) ** 2;
-  const amount = (name: NonNullable<Observer['idle']>['habit']) => action?.habit === name ? weight : 0;
-  return { point: amount('point'), stretch: amount('stretch'), adjust: amount('adjust-clothes'),
-    shift: amount('weight-shift') * p.habitSide, lean: amount('lean-watch'),
-    look: amount('look-around') * sin(2 * PI * t), t };
 }
 
 function arm(c: Brush, clothes: Outfit, shoulder: Point, child: boolean, side: number, focus: number,

@@ -181,11 +181,11 @@ export class Loom {
     this.bristles?.dispose();
   }
   oils(name: string, width: number, height: number) {
-    this.use(name,width,height,undefined,true);
+    this.use(name,width,height,undefined,'oils');
   }
   get painted() { return this.batch.mesh.material.defines.OIL===1; }
-  use(name: string, width: number, height: number, source?: HTMLCanvasElement, oil = false) {
-    const key = oil ? 'oils/'+name : name;
+  use(name: string, width: number, height: number, source?: HTMLCanvasElement, finish: 'lit' | 'oils' | 'cel' = 'lit') {
+    const key = finish === 'lit' ? name : finish+'/'+name;
     let b = this.batches.get(key);
     if (!b) {
       let texture = this.textures.get(name);
@@ -194,11 +194,14 @@ export class Loom {
         this.textures.set(name,texture);
       }
       const portrait = name==='handful';
-      const oils = oil ? {
+      const oils = finish === 'oils' ? {
         plate: this.bristles ??= bristlePlate(), portrait,
         frequency: new THREE.Vector2(width,height).divideScalar(portrait ? 248 : 164),
       } : undefined;
       b = new Batch(texture,this.unlit,this.waterline,this.submerged,this.textureLight,oils);
+      // A painted cel already contains its light and shadow. It still writes
+      // depth like the other figures, including where they cross on the path.
+      if (finish === 'cel') b.mesh.material.uniforms.unlit.value = true;
       this.batches.set(key, b);
       this.scene.add(b.mesh);
     }
