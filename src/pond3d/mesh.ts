@@ -193,7 +193,7 @@ export class Loom {
         texture = paintTexture(source ?? this.art(name));
         this.textures.set(name,texture);
       }
-      const portrait = name==='sunday-faces';
+      const portrait = name==='handful';
       const oils = oil ? {
         plate: this.bristles ??= bristlePlate(), portrait,
         frequency: new THREE.Vector2(width,height).divideScalar(portrait ? 248 : 164),

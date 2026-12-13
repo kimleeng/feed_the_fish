@@ -50,8 +50,8 @@ export function steer(a: Animal, desired: number, speed: number, limit: number, 
 export function release(animation: ThrowAnimation, facing: number): Point {
   // The right hand opens beside the head before the arm sweeps across
   // the chest. The follow-through carries a leftward throw across the body.
-  const [x, height] = animation === 'overhand' ? [26, 85] : animation === 'spread' ? [34, 62] : [26, 68];
-  return { x: DOCK_POSITION.x + (facing < 0 ? 20 : x), y: DOCK_POSITION.y - height };
+  const [x, height] = animation === 'overhand' ? [31, 94] : animation === 'spread' ? [39, 68] : [31, 73];
+  return { x: DOCK_POSITION.x + (facing < 0 ? 23 : x), y: DOCK_POSITION.y - height };
 }
 
 export interface Stroke {

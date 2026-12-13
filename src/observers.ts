@@ -112,10 +112,10 @@ export class ObserverCrowd {
   // All four immediately join the same traffic and watching rules as later arrivals.
   openPromenade(): void {
     const opening = [
-      { age: 'adult', look: 0, x: 49, direction: 1, lane: 780, speed: 38 },
-      { age: 'kid', look: 1, x: 135, direction: 1, lane: 760, speed: 42 },
+      { age: 'adult', look: 0, x: 92, direction: 1, lane: 780, speed: 38 },
+      { age: 'kid', look: 1, x: 175, direction: 1, lane: 760, speed: 44 },
       { age: 'adult', look: 1, x: 870, direction: -1, lane: 780, speed: 37 },
-      { age: 'adult', look: 2, x: 1110, direction: -1, lane: 763, speed: 32 },
+      { age: 'adult', look: 2, x: 1090, direction: -1, lane: 763, speed: 32 },
     ] as const;
     this.people = opening.map((model,i) => {
       const stop = i === 2 ? WATCH_SPOTS[5] : i === 3 ? WATCH_SPOTS[6] : null;
@@ -274,7 +274,7 @@ export class ObserverCrowd {
       const remaining = person.state === 'approaching' && person.stop ? Math.abs(person.stop.x - person.x) : Infinity;
       // The taller models cover more ground at a comfortable cadence.
       // Keep the original measured walking pace for the sprite sheets.
-      const pace = !spatial ? 1 : person.age === 'kid' ? 1.16 : person.look === 2 ? 1.24 : 1.38;
+      const pace = !spatial ? 1 : person.age === 'kid' ? 1.795 : person.look === 2 ? 1.65 : 2.08;
       const walk = walkingAdvance(person.velocity, person.speed*pace, remaining, person.age === 'kid' ? 130 : 100, dt);
       person.velocity = walk.velocity;
       person.x += person.direction * walk.distance;

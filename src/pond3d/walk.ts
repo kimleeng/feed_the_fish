@@ -17,8 +17,8 @@ export function pathHeading(p: Observer, gaze: number) {
 
 // Height is normalised to 100. X points along the path, Y up, Z to the
 // walker's right. Solve the feet in ground space before posing the pelvis.
-export function walkingPose(p: Observer, heading: number, height: number, shift: number) {
-  const gait = visitorStep(p,height);
+export function walkingPose(p: Observer, heading: number, height: number, shift: number, watching = 0, strideScale = 1) {
+  const gait = visitorStep(p,height,strideScale);
   const start = smooth(p.velocity/(p.speed*.85));
   const { cycle } = gait, stride = gait.stride*start, effort = gait.effort*start;
   const phase = cycle*TAU;
@@ -51,7 +51,9 @@ export function walkingPose(p: Observer, heading: number, height: number, shift:
     const lateral = dz*cos(heading)-dx*sin(heading);
     // At a tight turn take a shorter step and keep each foot on its
     // own side of the centre line, even on the steep path by the bench.
-    const x = clamp(forward,-14,14);
+    // At the rail settle with one shoe forward, keeping the other leg
+    // free to push off when the walk resumes.
+    const x = clamp(forward,-14,14)+sign*3.1*watching*(1-effort);
     const z = clamp(lateral,-1.65,1.65);
     const side = sign*stance;
     const ankle: Vec = [x+pivot*(1-cos(pitch))+ankleHeight*sin(pitch),

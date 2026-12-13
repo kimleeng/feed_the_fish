@@ -6,7 +6,6 @@ import { Loom, type Vec } from './mesh.ts';
 import { garment, limb, Tailor, type Pattern } from './tailor.ts';
 import { clamp, mix, release, smooth, TAU, TILT } from './movement.ts';
 import { shadow } from './water.ts';
-import { portrait } from './sunday.ts';
 const { sin, cos } = Math;
 const dock = DOCK_POSITION;
 const yaw = -Math.PI * .5;
@@ -14,11 +13,11 @@ const yaw = -Math.PI * .5;
 // Non-uniform hand path. The last three channels control weight shift,
 // shoulder rise and forward reach. All three throws pass through their own
 // release pin before continuing into the follow-through.
-const ready: Key = [0,23,53,0,0,7];
+const ready: Key = [0,25,61,0,0,7];
 const winding: Record<ThrowAnimation,Key[]> = {
-  toss: [[.48,23,36,-1,-3,-5]],
-  overhand: [[.3,26,66,-2,-2,-3],[.63,24,79,-2,0,-7]],
-  spread: [[.38,29,44,-2,-3,0],[.67,36,49,1,-1,6]],
+  toss: [[.48,28,40,-2,-4,-6]],
+  overhand: [[.3,30,73,-3,-3,-3],[.63,27,88,-3,0,-7]],
+  spread: [[.38,32,49,-2,-3,0],[.67,40,55,1,-1,6]],
 };
 
 export function gestureAt(action: ThrowEvent, elapsed: number) {
@@ -31,9 +30,9 @@ export function gestureAt(action: ThrowEvent, elapsed: number) {
   const x = pin.x - dock.x, y = dock.y - pin.y;
   const high = animation === 'overhand';
   const keys: Key[] = [ready, ...winding[animation],
-    [1,x,y,facing*2.7,2.1,high ? 10 : 16],
-    [1.22,facing<0 ? 7 : x+2,y + (high ? -16 : 6),facing*3.6,2.4,20],
-    [1.63,19,46,.3,-1,9],[2,...ready.slice(1)] as Key];
+    [1,x,y,facing*4.2,2.6,high ? 10 : 16],
+    [1.22,facing<0 ? 7 : x+2,y + (high ? -13 : 6),facing*5.7,3.3,20],
+    [1.63,22,51,.3,-1,9],[2,...ready.slice(1)] as Key];
   return poseAt(keys,clamp(t,0,2));
 }
 
@@ -48,7 +47,7 @@ function arm(m: Loom, cloth: Pattern, start: Vec, wrist: Vec, side: number) {
   const u = -.53 - dx*projection, v = -1 - dy*projection, w = out*side - dz*projection;
   const bend = Math.sqrt(Math.max(0,13.3**2-length*length*.25))/Math.max(.1,Math.hypot(u,v,w));
   const elbow: Vec = [x+dx*.5+u*bend,y+dy*.5+v*bend,z+dz*.5+w*bend];
-  limb(m,cloth,start,elbow,wrist,m.painted ? 11.9 : 11,.5,yaw,1);
+  limb(m,cloth,start,elbow,wrist,m.painted ? 11.2 : 11,.5,yaw,1);
 }
 
 const toe = 5.2;
@@ -66,28 +65,28 @@ function trouser(m: Loom, leg: Pattern, ankle: number, step: number, heel: numbe
     const u = cos(s*TAU), v = sin(s*TAU);
     // The painted soles taper to a brush tip. Give the mesh a flat
     // footprint, with its front vertex exactly on the pivot.
-    const h = Math.max(0,41*(1-i/(n-1)));
+    const h = Math.max(0,49*(1-i/(n-1)));
     const cut = smooth(h/6);
     const radius = i===n ? 0 : mix(.34,row.radius/leg.width,cut);
     const depth = i===n ? 0 : mix(toe,10.3*radius,cut);
     const [x,y] = stepUp(depth*u,h,heel);
     const z = ((row.x-leg.left)/leg.width-.5)*cut+radius*v;
     m.point(step+x+cut*sin(Math.PI*t)*(rise+2.7*heel),y-x*TILT*.52*smooth(y/7),
-      ankle+z*15.3+weight*.43*(1-t)*cut,row.x+row.radius*v*.957,row.y);
+      ankle+z*14.3+weight*.43*(1-t)*cut,row.x+row.radius*v*.957,row.y);
   });
 }
 
 function hand(m: Loom, centre: Vec, open: number, holding: boolean, seed: number, lucky: boolean) {
   const [x,y,z] = centre;
   if (m.painted) {
-    m.oval(x,y,z,4.25,2.82,4.36,0xffffff,[1010,691,68,70],9);
+    m.oval(x,y,z,4.25,2.82,4.36,0xffffff,[1007,637,74,78],9);
     for (let i=0;i<4;i++) {
       const length = 1.2+sin(Math.PI*i/3)*.51;
       const spread = (i-1.5)*(1.81+open*.51);
       m.oval(x+2.53+open*length,y+1.48+open*.73,z+spread,1.28+open*length,1.08+length*.48,
-        1.09,0xffffff,[1055,678,19,45],6);
+        1.09,0xffffff,[1065,633,19,45],6);
     }
-    m.oval(x-.3,y+1.61,z-3.54,1.5,2.18,1.4,0xffffff,[985,666,17,59],6);
+    m.oval(x-.3,y+1.61,z-3.54,1.5,2.18,1.4,0xffffff,[1000,655,17,59],6);
   } else {
     m.oval(x,y,z,4.2,2.64,4.45,0xf3a365,undefined,7);
     for (let i=0;i<4;i++) {
@@ -115,7 +114,7 @@ export function toddler(m: Loom, ground: Loom, tailor: Tailor, w: PondSimulation
   const lift = .52*sin(time*2.52), sway = .82*sin(time*1.13);
   const amount = smooth(readyWeight);
   const [t,x,y,lean,rise,depth] = action ? gestureAt(action,w.elapsed) :
-    [0,mix(painted ? 20 : 18,23,amount)+sway,mix(36,53,amount)+lift,0,0,mix(2,7,amount)];
+    [0,mix(painted ? 21 : 18,ready[1],amount)+sway,mix(painted ? 42 : 36,ready[2],amount)+lift,0,0,mix(2,7,amount)];
   const settle = action ? (1-smooth(t*3))+smooth((t-1.6)*2.5) : 1;
   // Follow the handful with the eyes first. On release the child pushes
   // up from the trailing foot and the sack follows a beat later.
@@ -124,15 +123,16 @@ export function toddler(m: Loom, ground: Loom, tailor: Tailor, w: PondSimulation
   const trail = painted ? smooth((t-.79)*1.8)*smooth((2-t)*1.6) : 0;
   const weight = lean + sway*settle + check*1.88;
   const shoulder = rise + lift*settle - check*1.6;
-  if (painted) m.oils('child',1536,1024);
+  if (painted) m.oils('handful',1536,1024);
   else m.use('child',1536,1024);
   m.place(dock.x,dock.y,1,yaw);
   shadow(ground,dock.x-3,dock.y,21,11,.63);
-  const coat = tailor.cut('child',[840,8,442,490]);
-  const sleeve = tailor.cut('child',[1259,505,174,391],22);
-  const bag = tailor.cut('child',[599,569,245,390]);
+  const coat = painted ? tailor.cut('handful',[885,26,382,452],50) : tailor.cut('child',[840,8,442,490]);
+  const sleeve = painted ? tailor.cut('handful',[1270,6,194,312],30) : tailor.cut('child',[1259,505,174,391],22);
+  const bag = painted ? tailor.cut('handful',[1234,458,289,540],36) : tailor.cut('child',[599,569,245,390]);
   for (const sign of [-1,1]) {
-    const leg = tailor.cut('child',[sign<0?134:327,501,192,523],painted ? 60 : 30);
+    const leg = painted ? tailor.cut('handful',[sign<0?78:213,576,135,396],60)
+      : tailor.cut('child',[sign<0?134:327,501,192,523]);
     const step = sign * (painted ? 3.2 : 2);
     const heel = sign<0 ? push : 0;
     const ankle = sign*(painted ? 7.8 : 7.35);
@@ -142,30 +142,43 @@ export function toddler(m: Loom, ground: Loom, tailor: Tailor, w: PondSimulation
     shadow(ground,dock.x+ankle,dock.y-step*TILT,9,7,.85-.22*heel);
   }
   const twist = .022*lean + check*.18 - push*.29;
-  garment(m,coat,coat,39,23,painted ? 37 : 34.8,yaw,k=>[(1.4*rise+check*2)*(1-k),69+shoulder,weight*(1-k*.63)],
+  garment(m,coat,coat,painted ? 41 : 39,23,painted ? 39 : 34.8,yaw,k=>[(1.4*rise+check*2)*(1-k),(painted?78:69)+shoulder,weight*(1-k*.63)],
     .5,.5,twist,painted ? .06 : 0);
   // Use the same section at the armhole as the coat. Pivot inside the
   // sleeve head, including the depth correction when the chest twists.
   const start = (sign:number): Vec=>{
     if (!painted) return [rise*.7,62+shoulder,weight+sign*12.3];
-    const across = sign*8.9, angle = twist*.8;
+    const across = sign*10.2, angle = twist*.8;
     const depth = -across*sin(angle);
-    return [(rise*1.4+check*2)*.8+depth,61+shoulder-depth*TILT*.75,weight*.87+across*cos(angle)];
+    return [(rise*1.4+check*2)*.8+depth,71+shoulder-depth*TILT*.75,weight*.87+across*cos(angle)];
   };
-  const carry: Vec = [-1+rise*.6-5*push,36+lift*.77+rise*.6+3*push,
+  const carry: Vec = [-1+rise*.6-5*push,(painted ? 43 : 36)+lift*.77+rise*.6+3*push,
     -18+weight*.7-(painted ? 2.2+1.2*sin(time*1.29)+4*push : 0)];
   arm(m,sleeve,start(-1),carry,-1);
-  garment(m,bag,bag,24,10.6,14.4,yaw,k=>[carry[0]-(1.4+trail*6)*k,carry[1]+4,
-    carry[2]+k*(.8*sway-lean*.55-3*trail)],.5,.58);
+  garment(m,bag,bag,painted ? 27 : 24,10.6,14.4,yaw,k=>[carry[0]-(1.4+trail*6)*k,carry[1]+4,
+    carry[2]+k*(.8*sway-lean*.55-3*trail)],.5,painted ? .5 : .58);
   const wrist: Vec = [depth,y-depth*TILT,x];
   arm(m,sleeve,start(1),[depth-1,wrist[1]-1,x-1.3],1);
   const open = action ? smooth(painted ? (t-.81)/.26 : t)*smooth((1.7-t)*2) : 0;
   hand(m,wrist,open,held,action?.id ?? w.handfuls,lucky);
   const nod = .7*sin(time*.89);
   if (painted) {
-    const glance = .39*sin(time*.95)*settle*(1-amount)+.68*check+.39*push*(action?.facing ?? 1);
-    portrait(m,tailor,2,[rise+nod,68+shoulder,weight],33.6,yaw,yaw+glance,
-      .03+.19*check+.065*push+.04*nod,.056*sway+.085*check+.035*lean);
+    const curls = tailor.cut('handful',[26,1,272,244],44);
+    const glance = .31*sin(time*.95)*settle*(1-amount)+.45*check+.37*push*(action?.facing ?? 1);
+    const tilt=.075*sway+.15*check+.056*lean;
+    m.oval(rise,77+shoulder,weight,6,5.1,6.6,0xc57844,undefined,8);
+    // Pivot through the neck. The roll changes the line of action from
+    // the planted foot to the curls as he reaches past his shoulder.
+    m.surface(44,32,(t,s,i)=>{
+      const row=curls.rows[i], a=TAU*s;
+      const x=row.radius*cos(a)*.12, z=(row.x-161+row.radius*sin(a))*.124;
+      const y=30*(1-t);
+      const across=z*cos(tilt)+y*sin(tilt);
+      const high=y*cos(tilt)-z*sin(tilt);
+      const forward=x*cos(glance)-across*sin(glance);
+      m.point(rise+nod+forward+check*y*.22,76+shoulder+high-forward*TILT*.79,
+        weight+across*cos(glance)+x*sin(glance),row.x+row.radius*sin(a)*.973,row.y);
+    });
   } else {
     const curls = tailor.cut('child',[125,0,488,447],40);
     m.oval(rise,69+shoulder,weight,5.3,5.4,6.2,0xd98342,undefined,7);

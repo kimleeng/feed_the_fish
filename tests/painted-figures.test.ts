@@ -6,7 +6,9 @@ import { PondSimulation } from '../src/simulation.ts';
 import { THROW_MOTIONS } from '../src/throws.ts';
 import { Loom } from '../src/pond3d/mesh.ts';
 import { Tailor } from '../src/pond3d/tailor.ts';
-import { portrait } from '../src/pond3d/sunday.ts';
+import { figures, promenadeFigure, stance } from '../src/pond3d/promenade.ts';
+import { TILT } from '../src/pond3d/movement.ts';
+import { walkingPose } from '../src/pond3d/walk.ts';
 import { toddler } from '../src/pond3d/boy.ts';
 
 // Use the real pattern contours in Node. Only the canvas readback and GPU
@@ -33,21 +35,60 @@ class Probe extends Loom {
   override point(...p:Parameters<Loom['point']>){ this.points.push(p); }
 }
 
-test('turning keeps the same skull outline in local space and the paint attached to each vertex',async()=>{
-  const tailor = await patterns('sunday-faces');
-  for(const row of [0,1,2]){
-    const head = (yaw:number)=>{
-      const m = new Probe();
-      portrait(m,tailor,row,[0,0,0],18,0,yaw,.12,.08);
-      return m.points.map(([x,,z,...paint])=>[Math.round(1e6*Math.hypot(x,z)),...paint]);
-    };
-    const profile = head(0);
-    for(let i=1;i<=8;i++) assert.deepEqual(head(-i*Math.PI/8),profile);
+function figureAt(design:number, direction:1|-1, t:number, watch:number) {
+  const w = new PondSimulation(10);
+  w.crowd.openPromenade();
+  const p = w.crowd.people[design>=6 ? 1 : 0];
+  p.look=design%6;
+  p.direction=direction;
+  p.x=600-100*direction;
+  p.stride=t*3;
+  if(watch===1){p.state='watching';p.velocity=0;}
+  const gaze = (direction===1 ? 0 : -Math.PI)-direction*watch*Math.PI/2;
+  const heading = stance(p,gaze);
+  const m = new Probe();
+  const walk = walkingPose(p,heading,225,0,watch);
+  promenadeFigure(m,p,design,2.25,t,false,walk,watch,{people:[p],releases:[0]},
+    {point:0,stretch:0,adjust:0,shift:0,lean:0,look:0,t:0});
+  return m.points;
+}
+
+test('all twelve paintings keep their texture coordinates through steps, turns and reactions',()=>{
+  assert.equal(figures.length,12);
+  for(let design=0;design<12;design++) {
+    const rest=figureAt(design,1,0,0);
+    for (const dir of [-1,1] as const) for(const t of [.1,.45,.72,1]) {
+      const vertices=figureAt(design,dir,t,t);
+      assert.equal(vertices.length,rest.length);
+      assert.ok(vertices.every(([x,y,z,u,v],i)=>
+        Number.isFinite(x+y+z) && u===rest[i][3] && v===rest[i][4]));
+    }
+  }
+});
+
+test('the yellow dress and the blue dress keep the head above the collar in both directions',()=>{
+  // Measure from the collar to the ear, using landmarks in the painting.
+  for(const [design,earX,earY] of [[5,266,108],[10,665,260]]) {
+    const [cx,cy]=figures[design].neck;
+    for(const dir of [-1,1] as const) for(let j=0;j<=16;j++) {
+      const pose=figureAt(design,dir,j/4,j/16);
+      function landmark(u:number,v:number) {
+        let min=Infinity, px=0, py=0;
+        for(const [x,y,z,a,b] of pose){
+          const d=(u-a!)**2+(v-b!)**2;
+          if(d<min){min=d;px=x;py=y-z*TILT;}
+        }
+        return {x:px,y:py};
+      }
+      const collar=landmark(cx,cy),ear=landmark(earX,earY);
+      assert.ok(ear.y-collar.y>3);
+      assert.ok(Math.abs(ear.x-collar.x)<(ear.y-collar.y)*.65);
+    }
   }
 });
 
 test('both boots stay on the boards as the back heel lifts and settles',async()=>{
-  const tailor = await patterns('child','sunday-faces');
+  const tailor = await patterns('handful');
   const {duration,releaseDelay} = THROW_MOTIONS.overhand;
   for(const facing of [-1,1] as const) {
     const w = new PondSimulation(10);

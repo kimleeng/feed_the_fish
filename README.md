@@ -12,7 +12,7 @@ The pond pauses while the guide is open. The 3D animals turn slowly using the sa
 
 Click the red pellet machine, insert a pretend coin and click the water where you want the pellets to land. In 3D the boy holds the sack in his left hand and releases the pellets from his right. For targets to his left, he follows through across his chest.
 
-**Paint study** starts on in 3D. It changes the boy, the gentleman in the blue coat and the woman in the rust cardigan. Pause as the walkers go by and switch it off and on to compare the same instant. Try a throw while they are near the dock to see them look toward the water. The button changes their appearance and movement without restarting the visit.
+**Paint study** starts on in 3D. It changes the boy and all twelve passersby. Pause as the walkers go by and switch it off and on to compare the same instant. Watch the opening pair exchange a glance, or throw pellets near the rail and see how the walkers respond. The button changes their appearance and movement without restarting the visit.
 
 | Control | Action |
 | --- | --- |
@@ -32,7 +32,7 @@ Three.js draws the fixed-camera scene. Phaser handles the feeding controls, pell
 - `water.ts` combines the garden, submerged animals and a reflection of the flock. Depth changes how clearly the fish show through the water.
 - `pond3d/walk.ts` solves the knees from the ankle and hip positions, rolls the feet from heel to toe, and turns the shoulders against the pelvis. The shoes and trousers share their seam.
 - `tailor.ts`, `visitors.ts` and `boy.ts` use the painted contours to shape the clothes and heads. The wrist and the pellet trajectory share one release point.
-- `sunday.ts` fits new painted portraits to turning heads and moves the coat, skirt and basket with the walkers. `oils.ts` makes a repeatable bristle texture once and uses the garment and portrait coordinates to keep the marks attached during movement.
+- `promenade.ts` fits a continuous painting of each walker to the pond camera. The clothes follow the stride and the head pivots above the collar. The figures stop at an angle to the rail so the same view works throughout a visit. This design assumes a fixed camera. `sunday.ts` times glances at children and responses to throws. `oils.ts` adds brush texture to the boy's clothes and curls.
 
 The [playtest workflow](https://github.com/kimleeng/feed_the_fish/actions/workflows/painted-pond.yml) builds these downloads for game changes on `codex/painted-pond-3d`. It has read-only repository access.
 

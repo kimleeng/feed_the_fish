@@ -13,9 +13,9 @@ const lengths = {
   kid: [43, 40, 45, 41, 43, 46],
 };
 
-export function visitorStep(p: Observer, height = observerHeight(p)) {
+export function visitorStep(p: Observer, height = observerHeight(p), strideScale = 1) {
   const scale = height / 100;
-  const length = lengths[p.age][p.look];
+  const length = lengths[p.age][p.look]*strideScale;
   const travel = (p.stride - 1) * .25 * walkingCycleDistance(p) / scale;
   const cycle = mod(.25 + travel / length);
   const walking = p.state !== 'watching' && p.velocity > 0;
